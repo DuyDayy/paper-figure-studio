@@ -68,6 +68,42 @@ note the layout, how stages are marked and what is left out. Then draw the user'
 - `row([(key, text), ...], start=(x, y), gap=0.6)` — lay out and chain a sequence.
 - `text(key, (x, y), "label")` — free annotation.
 
+## Illustrated look, as much as the venue bears
+
+`fs.Diagram(venue=..., illustrate="auto")` turns on icon cards and pastel stages, inspired by the
+examples of [AutoFigure-Edit](https://github.com/ResearAI/AutoFigure-Edit) but toned down. The
+venue sets how far it goes, so the same script serves a conference and a journal:
+
+| Level | Venues | What changes |
+|---|---|---|
+| `full` | NeurIPS, ICLR, ICML, ACL, CVPR, slides, posters | icons in the colour of their stage, pastel regions, wider grey arrows |
+| `light` | IEEE, ACM, LNCS, Elsevier, PLOS and all others | grey line icons on white cards, neutral regions, thin arrows |
+| none | Nature, Science, Cell, PNAS | no icons: `icon()` draws a plain box with the same text |
+
+```python
+d = fs.Diagram(venue="neurips", span="wide", illustrate="auto")
+d.icon("lib", (0, 0), "documents", "Corpus")          # colour comes from the stage
+d.icon("ag", (2.4, 0), "agent", "Solver\nagent")
+d.stages([(["lib"], "1. Retrieve"), (["ag"], "2. Solve")])
+```
+
+Icons: agent, chart, chat, check, clock, code, database, document, documents, gear, globe, idea,
+image, model, scales, search, shield, user.
+
+- **When to use it.** The overview figure of a paper about agents, tools, retrieval, data or people,
+  at a `full` or `light` venue, or when the user asks. Not for theory, network architectures or
+  equations, and never on charts. One illustrated figure per paper is enough. In a double-blind
+  venue leave out logos and anything else that points to the authors.
+- **Icons are for things a reader can picture**, 3 to 6 of them, each with a label and one meaning
+  throughout the paper. Steps, losses and modules stay plain boxes. QA warns above 8 (`full`) or
+  5 (`light`). In our review of 96 method figures, icons did not make figures clearer by themselves.
+- **Not taken over**: mascots, pixel art, speech bubbles, several icons per step, and
+  icons in many colours.
+- The levels are our judgement, except for Nature, whose
+  [figure guide](https://research-figure-guide.nature.com/figures/building-and-exporting-figure-panels/)
+  asks to remove superfluous icons and to prefer words. CHI papers use the `acm-sigconf` width but
+  welcome illustration: pass `illustrate="full"` there. An explicit level always wins.
+
 ## Design rules
 
 - Give each input stream one colour and keep it

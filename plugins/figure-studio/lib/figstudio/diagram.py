@@ -24,24 +24,32 @@ from matplotlib.textpath import TextPath
 from . import colors as C
 from . import styles
 from .core import save as _save
+from .icons import ICONS
 
 ACCENT = {"blue": "#0072B2", "orange": "#E69F00", "green": "#009E73", "red": "#D55E00", "purple": "#CC79A7",
           "sky": "#56B4E9", "yellow": "#F0E442", "gray": "#7F7F7F", "black": "#222222", "teal": "#16A085",
-          "navy": "#1F4E79"}
+          "navy": "#1F4E79", "violet": "#7A62B3", "rose": "#C75C6A"}
+SOFT = ["blue", "green", "violet", "rose", "orange"]  # stages of an illustrated diagram
 ORDER = ["blue", "orange", "green", "purple", "sky", "red", "teal", "gray"]
 SHEET = 0.09  # how far each sheet of a stack shows above the one in front (diagram units)
 MARK = 0.15  # radius of the frozen / trained badge (diagram units)
 
 
 class Diagram:
-    def __init__(self, venue=None, span="single", height=None, preset=None, unit=None, fontsize=None):
+    def __init__(self, venue=None, span="single", height=None, preset=None, unit=None, fontsize=None,
+                 illustrate=None):
         """height: inches, or None to fit the content's aspect ratio when saving.
-        unit: inches per diagram unit (default: chosen at save time to fill the width)."""
+        unit: inches per diagram unit (default: chosen at save time to fill the width).
+        illustrate: None (plain boxes) | "auto" (as much as the venue bears) | "light" | "full"; see icon()."""
+        if illustrate not in (None, "auto", "light", "full"):
+            raise ValueError(f"illustrate={illustrate!r}: use None, 'auto', 'light' or 'full'")
         preset = preset or styles.current_preset()
         self.p = styles.apply(preset)
         self.preset = preset
         self.venue = venue or self.p["venue"]
         self.span = span
+        level = styles.ILLUSTRATION.get(self.venue, "light") if illustrate == "auto" else illustrate
+        self.level = None if level == "none" else level
         self.width = styles.width(self.venue, span)
         self.height = height
         self.unit = unit
@@ -88,6 +96,21 @@ class Diagram:
         self.items.append(node)
         return node
 
+    def icon(self, key, xy, name, text="", color=None, w=1.4, h=None, **box_kw):
+        """A card with a small icon above its label, for a thing the reader can picture (a document, an agent).
+
+        name: one of figstudio.icons.ICONS. color: by default the colour of the stage it belongs to.
+        Without `illustrate`, or at a venue that asks for no icons, this is an ordinary box with the same text.
+        """
+        if name not in ICONS:
+            raise ValueError(f"no icon {name!r}; there are {', '.join(ICONS)}")
+        if self.level is None:
+            return self.box(key, xy, text, color=color or "gray", w=w, h=h and min(h, 0.8), **box_kw)
+        lines = text.count("\n") + 1 if text else 0
+        node = self.box(key, xy, text, kind="icon", color=color or "gray", w=w, h=h or 0.86 + 0.25 * lines, fill="white", **box_kw)
+        node.update(icon=name, auto=color is None)
+        return node
+
     def tokens(self, key, xy, cells, color=None, size=0.4, fontsize=None):
         """A strip of token cells centred at xy, e.g. cells=["a", "b", "...", "c"] or cells=6 for empty ones.
 
@@ -112,11 +135,14 @@ class Diagram:
         self.items.append(node)
         return node
 
-    def arrow(self, src, dst, text=None, style="straight", sides=None, color="#333333", dashed=False, bend=0.3,
+    def arrow(self, src, dst, text=None, style="straight", sides=None, color=None, dashed=False, bend=0.3,
               both=False, lw=None, text_pos=0.5, text_offset=(0, 0), loop=0.45):
         """Connect two nodes. style: straight | elbow (right angles) | curve.
         sides: ('r', 'l') etc. to force the attachment sides. An elbow that leaves and enters on the
         same side, e.g. ('b', 'b'), is routed around the boxes at distance `loop`: use it for feedback."""
+        if self.level == "full":  # quiet but wide, so that the flow shows without competing with the icons
+            color, lw = color or "#6B7280", lw or max(0.6, rcParams["axes.linewidth"] * 1.4) * 1.25
+        color = color or "#333333"
         self.items.append(dict(kind="arrow", src=src, dst=dst, text=text, style=style, sides=sides, color=color,
                                dashed=dashed, bend=bend, both=both, lw=lw, text_pos=text_pos,
                                text_offset=text_offset, loop=loop, z=1.5 + 0.001 * len(self.items)))
@@ -131,7 +157,12 @@ class Diagram:
         stacked in rows, the same width). specs: [(keys, title), ...] or [(keys, title, color), ...].
         Leave more than 2 * pad between the nodes of neighbouring stages (rows also need 0.25 for the title).
         """
-        specs = [(list(s[0]), s[1], s[2] if len(s) > 2 else ORDER[i % len(ORDER)]) for i, s in enumerate(specs)]
+        order = SOFT if self.level else ORDER
+        specs = [(list(s[0]), s[1], s[2] if len(s) > 2 else order[i % len(order)]) for i, s in enumerate(specs)]
+        for keys, _, color in specs:
+            for k in keys:
+                if self.nodes[k].get("auto"):
+                    self.nodes[k]["acc"] = self._color(color)
         mid = [np.mean([(self.nodes[k]["x"], self.nodes[k]["y"]) for k in keys], axis=0) for keys, _, _ in specs]
         axis = "x" if np.ptp([m[0] for m in mid]) >= np.ptp([m[1] for m in mid]) else "y"
         shared = [k for keys, _, _ in specs for k in keys]
@@ -257,6 +288,8 @@ class Diagram:
         if key:
             self._draw_key(ax, key, x0, y0)
         fig._figstudio = {"preset": self.preset, "venue": self.venue, "span": self.span}
+        if self.level:
+            fig._figstudio["icons"] = (sum(n["kind"] == "icon" for n in self.nodes.values()), styles.MAX_ICONS[self.level])
         fig._figstudio_diagram = self._pptx_meta
         self.fig, self.ax = fig, ax
         return fig, ax
@@ -275,7 +308,7 @@ class Diagram:
         nodes = {}
         for k, n in self.nodes.items():
             if n["kind"] != "label":
-                nodes[k] = dict(kind=n["kind"], composite=bool(n.get("mark") or n.get("stack")), box=pt((n["x"] - n["w"] / 2, n["y"] - n["h"] / 2))
+                nodes[k] = dict(kind=n["kind"], composite=bool(n.get("mark") or n.get("stack") or n["kind"] == "icon"), box=pt((n["x"] - n["w"] / 2, n["y"] - n["h"] / 2))
                                 + pt((n["x"] + n["w"] / 2, n["y"] + n["h"] / 2)))
         arrows = {}
         for a in self.items:
@@ -309,7 +342,7 @@ class Diagram:
         lw = max(0.6, rcParams["axes.linewidth"] * 1.2)
         gid = f"{n['key']}::shape"
         z = n["z"]
-        if n.get("mark") or n.get("stack"):
+        if n.get("mark") or n.get("stack") or k == "icon":
             gid = f"{n['key']}::layer0"  # the part arrows are glued to when the node is a PowerPoint group
         kw = dict(facecolor=n["fill"], edgecolor=n["edge"], lw=lw, zorder=z, gid=gid)
         if k in ("process", "model", "image"):
@@ -327,6 +360,18 @@ class Diagram:
                 else:
                     ax.add_patch(Rectangle((x - w / 2 + 0.06, y - h / 2 + 0.06), w - 0.12, h - 0.12, facecolor="none",
                                            edgecolor=n["edge"], hatch="///", lw=0, zorder=z + 0.001, alpha=0.5))
+        elif k == "icon":
+            grey = self.level == "light"
+            kw["edgecolor"] = "#B8BDC4" if grey else C.to_hex(C.tint(n["acc"], 0.45))
+            ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.1", **kw))
+            size = min(0.66, w - 0.2)
+            to = np.array([x, y + h / 2 - 0.1 - size / 2]) if n["text"] else np.array([x, y])
+            acc, ink = ("#7F7F7F", "#444444") if grey else (n["acc"], "#2B3445")
+            for i, (path, role) in enumerate(ICONS[n["icon"]]):
+                fill = {"body": C.to_hex(C.tint(acc, 0.85 if grey else 0.6)), "paper": "white", "solid": acc, "line": "none"}[role]
+                ax.add_patch(PathPatch(Path((path.vertices - 12) / 24 * size + to, path.codes), facecolor=fill,
+                                       edgecolor="none" if role == "solid" else ink, lw=max(0.5, size * self.unit_pt / 24),
+                                       capstyle="round", joinstyle="round", zorder=z + 0.0002 * (i + 1), gid=f"{n['key']}::icon{i + 1}"))
         elif k in ("encoder", "decoder"):
             s = 0.22 * h
             left, right = (0, s) if k == "encoder" else (s, 0)
@@ -376,6 +421,8 @@ class Diagram:
             ty = y + (0.12 * n["h"] if k == "image" and n["image"] is None else 0)
             if k == "data":
                 ty -= min(0.18 * h, 0.15) * 0.6  # below the cylinder's lid
+            elif k == "icon":
+                ty = y - h / 2 + (h - 0.76) / 2
             ax.text(x, ty, n["text"], ha="center", va="center", fontsize=n["fs"], color=color, linespacing=1.15,
                     fontweight="bold" if n["bold"] else "normal", style="italic" if k == "note" else "normal",
                     zorder=z + 0.005, gid=f"{n['key']}::text")
@@ -467,14 +514,19 @@ class Diagram:
     def _draw_group(self, ax, g):
         x0, x1, y0, y1 = self._group_box(g)
         name = g["label"] or "group"
+        fill, edge, ink = (C.to_hex(c) for c in (C.tint(g["acc"], 0.93), C.tint(g["acc"], 0.35), C.shade(g["acc"], 0.25)))
+        if self.level == "full":
+            fill, ink = C.to_hex(C.tint(g["acc"], 0.86)), C.to_hex(C.shade(g["acc"], 0.4))
+        elif self.level == "light":
+            fill, edge, ink = "#F6F7F8", "#B8BDC4", "#333333"
         ax.add_patch(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, boxstyle="round,pad=0,rounding_size=0.12",
-                                    facecolor=C.to_hex(C.tint(g["acc"], 0.93)), edgecolor=C.to_hex(C.tint(g["acc"], 0.35)),
+                                    facecolor=fill, edgecolor=edge,
                                     lw=max(0.5, rcParams["axes.linewidth"]), ls=(0, (4, 2)) if g["dashed"] else "-",
                                     zorder=g["z"], gid=f"group {name}::shape"))
         if g["label"]:
             left = g["label_loc"] == "top-left"
             ax.text(x0 + 0.1 if left else (x0 + x1) / 2, y1 - 0.06, g["label"], ha="left" if left else "center",
-                    va="top", fontsize=self.fs - 0.5, fontweight="bold", color=C.to_hex(C.shade(g["acc"], 0.25)),
+                    va="top", fontsize=self.fs - 0.5, fontweight="bold", color=ink,
                     zorder=g["z"] + 0.0005, gid=f"group {name}::text")
 
     def save(self, path, **kw):

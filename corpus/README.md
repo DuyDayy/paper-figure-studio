@@ -35,6 +35,9 @@ optional `anchor` look: [`figures4papers/`](figures4papers/findings.md).
 A third study measures 600 method figures ("Figure 1"s) from six ML conferences and guides the
 diagram engine: [`figure1-gallery/`](figure1-gallery/findings.md).
 
+Short notes on the examples of AutoFigure-Edit, the starting point of the illustrated look:
+[`autofigure-edit/`](autofigure-edit/findings.md).
+
 ## What is stored
 
 | File | Content |

@@ -645,6 +645,50 @@ def tikz_compiles_if_latex():
     assert r.returncode == 0, r.stdout[-800:]
 
 
+@test
+def illustration_follows_the_venue():
+    from figstudio import styles
+    from figstudio.icons import ICONS
+
+    def draw(venue, illustrate="auto", icons=("agent", "search")):
+        fs.apply("neurips")
+        d = fs.Diagram(venue=venue, span="wide", illustrate=illustrate)
+        for i, name in enumerate(icons):
+            d.icon(f"n{i}", (2.4 * (i % 6), -2 * (i // 6)), name, "Two\nlines" if i % 2 else "One")
+        d.arrow("n0", "n1")
+        d.stages([(["n0"], "1. In"), (["n1"], "2. Out")])
+        p = f"{TMP}/il/{venue}-{illustrate}-{len(icons)}"
+        return d, d.save(p, quiet=True), shapes_of(p + ".pptx")[1]
+    assert set(styles.ILLUSTRATION) <= set(styles.VENUES)
+    d, r, s = draw("neurips")
+    assert d.level == "full" and not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    assert s["n0"][0].shape_type == 6 and "icon1" in s, "card, icon and label form one group"
+    assert d.nodes["n0"]["acc"] != d.nodes["n1"]["acc"], "an icon takes the colour of its stage"
+    assert {x.text_frame.text for x in s["layer0"]} == {"One", "Two\nlines"}, "one label is one text"
+    said = [x.text_frame.text for n in ("n0", "n1") for x in walk([s[n][0]]) if x.has_text_frame and x.text_frame.text]
+    assert sorted(said) == ["One", "Two\nlines"], f"each label once: {said}"
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    cards = {x.shape_id for x in s["layer0"]}
+    ends = {int(e.get("id")) for t in ("stCxn", "endCxn") for e in s["arrow n0->n1"][0]._element.iter(ns + t)}
+    assert len(ends) == 2 and ends <= cards, "arrows are glued to the cards"
+    d, _, s = draw("ieee")
+    fills = {C.to_hex(p.get_facecolor()) for p in d.ax.patches if p.get_gid() and "arrow" not in p.get_gid()}
+    assert d.level == "light" and "icon1" in s
+    assert all(max(v) - min(v) < 8 for v in (bytes.fromhex(f[1:]) for f in fills)), f"greys only: {fills}"
+    for venue, level in (("nature", "auto"), ("neurips", None)):
+        d, _, s = draw(venue, level)
+        assert d.level is None and "icon1" not in s and s["n0"][0].text_frame.text == "One", "a plain box"
+    assert draw("nature", "light")[0].level == "light", "an explicit level wins"
+    _, r, _ = draw("neurips", icons=list(ICONS))
+    assert [f for f in r["qa"] if f[1] == "Q15-icons"], "too many icons"
+    for bad in (lambda: fs.Diagram(illustrate="max"), lambda: fs.Diagram().icon("x", (0, 0), "unicorn")):
+        try:
+            bad()
+            raise SystemError
+        except ValueError:
+            pass
+
+
 class Live:
     """A running live view, called the way its page calls it."""
 

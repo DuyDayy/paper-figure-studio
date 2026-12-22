@@ -93,6 +93,28 @@ d.key([("frozen", "frozen"), ("trained", "trained"), ("solid", "forward"), ("das
 d.draw()
 done(d.fig, "stages_icml")
 
+# one script, three venues: illustrate="auto" gives icons and pastel stages, grey line icons, or plain boxes
+for venue in ("neurips", "ieee", "nature"):
+    fs.apply(venue)
+    d = fs.Diagram(venue=venue, span="wide", illustrate="auto")
+    d.box("q", (0, 0.8), "Question", kind="io", color="gray", w=1.4)
+    d.icon("lib", (0, -0.8), "documents", "Corpus")
+    d.icon("ret", (2.3, 0), "search", "Retriever")
+    d.icon("ag", (5.0, 0), "agent", "Solver\nagent")
+    d.box("mem", (7.3, 0.8), "Memory", kind="data", color="gray", w=1.4)
+    d.icon("tool", (7.3, -0.8), "code", "Tools")
+    d.icon("ver", (10.0, 0), "shield", "Verifier")
+    d.box("a", (12.2, 0), "Answer", kind="io", color="gray", w=1.4)
+    for a, b, both in (("q", "ret", False), ("lib", "ret", False), ("ag", "mem", True), ("ag", "tool", True)):
+        d.arrow(a, b, style="elbow", sides=("r", "l"), both=both)
+    d.arrow("ret", "ag")
+    d.arrow("ag", "ver")
+    d.arrow("ver", "a")
+    d.arrow("ver", "ag", "retry", style="elbow", sides=("b", "b"), dashed=True, loop=1.3)
+    d.stages([(["q", "lib", "ret"], "1. Retrieve"), (["ag", "mem", "tool"], "2. Solve"), (["ver", "a"], "3. Verify")])
+    d.draw()
+    done(d.fig, f"illustrated_{venue}")
+
 # 1. training curves with bands, direct labels (NeurIPS)
 fig, ax = fs.figure(preset="neurips", span="single", aspect=0.55)
 steps = np.arange(0, 101, 5)

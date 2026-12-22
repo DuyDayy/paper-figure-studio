@@ -82,6 +82,15 @@ look, and what to keep when writing plain matplotlib:
 Two habits of the figures it is modelled on are deliberately not copied: bars that start
 above zero (QA `Q14-baseline`) and very wide canvases whose text shrinks below 5 pt in print.
 
+## Illustrated method figures: only where the venue suits them
+
+`fs.Diagram(venue=..., illustrate="auto")` with `d.icon(...)` gives icon cards on pastel stages for ML,
+NLP and vision conferences, a grey and sparing version for IEEE, ACM and similar, and plain boxes for
+Nature, Science, Cell and PNAS. Use it for the overview figure of a paper about agents, tools,
+retrieval or people, or when the user asks for an illustrated or "AutoFigure" look; leave it off for
+theory, network architectures and charts, and when the paper's other figures are plain. Keep to
+3 to 6 icons. Details: `references/diagrams.md`.
+
 ## Script template
 
 ```python

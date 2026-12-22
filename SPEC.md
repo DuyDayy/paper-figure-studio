@@ -35,6 +35,7 @@ paper-figure-studio/                 (GitHub repo = plugin marketplace)
 │   │   ├── core.py                  figure(), panel_labels(), direct_labels(), save(), slides()
 │   │   ├── recipes.py               one function per chart type
 │   │   ├── diagram.py               nodes, edges, groups (drawn with matplotlib)
+│   │   ├── icons.py                 line icons for illustrated diagrams
 │   │   ├── table.py                 booktabs LaTeX, Markdown, native PPTX table
 │   │   ├── pptx_backend.py          matplotlib renderer -> PPTX DrawingML shapes, grouped and named
 │   │   ├── pptx_model.py            PPTX -> drawable primitives; visible-content fingerprint

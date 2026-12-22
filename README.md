@@ -43,6 +43,9 @@ Then ask in plain words, in any language:
 - **Draws method figures.** Stages, encoders, token strips, repeated blocks, frozen and trained
   marks and a key. `figstudio refs` finds published method figures to look at first; the
   search runs on your machine, so your unpublished idea is not sent anywhere.
+- **Illustrates with restraint.** `illustrate="auto"` adds icon cards and pastel stages where the
+  venue suits them: in colour for ML conferences, in grey for IEEE and ACM, not at all for Nature.
+  [One script, three venues](docs/gallery/illustrated_levels.png).
 - **Checks the result.** Every save runs a QA pass: font size at print size, overlapping or
   clipped text, width against the venue, colour separation under three kinds of colour
   blindness and in grayscale, text contrast, rainbow colour maps, and more.
