@@ -24,8 +24,8 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    plots in genomics, Pareto fronts in efficient ML...) are listed there too.
 3. **Choose preset and venue** (`references/styles-venues.md`): the venue sets the width
    (`span="single"` column or `"wide"` full width), the preset sets fonts, sizes, strokes,
-   grid and palette. Use one preset for every figure of a paper. **Prefer the house look
-   `anchor`** (see below); it is what you get when no preset is named.
+   grid and palette. Use one preset for every figure of a paper. Name it in every
+   script; without one you get `nature`, or the preset applied earlier in the same script.
 4. **Pick colours deliberately** (`references/color-typography.md`): categorical palette
    for unordered groups, sequential for magnitude, diverging around a meaningful zero,
    `highlight=` when one series (usually "ours") is the point. Give each method the same
@@ -45,17 +45,19 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    lines on to the user, because those edits are not in the new figure (details:
    `references/pptx-roundtrip.md`).
 
-## House look: `anchor`
+## Optional look: `anchor`
 
-This is the first choice for every paper, whatever the field. Choose another preset only when
+Use this look only when the user asks for it: by name, as the "figures4papers style", or by
+describing it (navy for our method, soft hues for the rest). It is not the default, so do not
+switch to it on your own. If the paper already uses it, keep it for the remaining figures.
 
-1. the user asks for another look, or the paper already has figures in one (match them);
-2. the venue's own rules contradict it (then follow the rules; Nature, Science, Cell and PNAS
-   need smaller type, which `venue=` handles by itself);
-3. the medium is a slide or a poster (`slide`, `dark-slide`, `poster`).
+```python
+fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=4, aspect=0.27)
+```
 
-"The venue is ICML" is not such a reason: write `fs.figure(venue="icml", span="wide")` without
-`preset=`. What makes the look, and what to keep when writing plain matplotlib:
+Use `preset="anchor-journal"` for Nature, Science, Cell and PNAS, which need smaller type.
+`palettes.roles`, `R.metric_panels` and `fs.legend_row` work with every preset. What makes the
+look, and what to keep when writing plain matplotlib:
 
 - **Navy means ours.** One dark, saturated colour for the proposed method; softer hues for
   everything else; ours comes last in every group. `fs.palettes.roles("Ours", variants, baselines)`
@@ -78,13 +80,13 @@ import numpy as np
 import figstudio as fs
 from figstudio import recipes as R
 
-fig, ax = fs.figure(venue="neurips", span="single", aspect=0.6)    # final size, house look
+fig, ax = fs.figure(preset="neurips", span="single", aspect=0.6)   # final size
 R.lines(ax, steps, {"Ours": ours, "PPO": ppo}, err={"Ours": ours_sd, "PPO": ppo_sd},
         highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate")
 fs.save(fig, "figures/fig2")            # + tikz=True for pgfplots, pgf=True for LaTeX fonts
 ```
 
-Multi-panel: `fig, axs = fs.figure(venue="nature", span="wide", ncols=3, aspect=0.33)` or
+Multi-panel: `fig, axs = fs.figure(preset="nature", span="wide", ncols=3, aspect=0.33)` or
 `mosaic="AAB;CCB"`, then `fs.panel_labels(fig, axs)` and, if the panels share series,
 `fs.legend_row(fig)`. Diagrams: `fs.Diagram` (see
 `references/diagrams.md`). Tables: `fs.Table(...).to_latex() / .to_pptx()` (see

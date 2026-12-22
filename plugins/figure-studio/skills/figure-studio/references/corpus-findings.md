@@ -1,33 +1,4 @@
-# What good figures do
-
-Two sources, in order of weight. When they disagree, follow the first.
-
-## 1. The house look (highest weight)
-
-Modelled on the 50 figures in
-[figures4papers](https://github.com/ChenLiu-1996/figures4papers) by Chen Liu, drawn for papers
-at NeurIPS, ICML, ECCV and Nature Machine Intelligence. They were chosen as the house style
-because the plugin's owner prefers them, not because of a measured advantage. Measurements and
-notes per figure: `corpus/figures4papers/` in the repository.
-
-| Seen in the 50 figures | Rule here |
-|---|---|
-| 47 use colour with a job: 23 by role, 18 for one highlighted series, 3 to carry an annotation, 3 bold "ours" in tables or panels | navy is ours, soft hues are the rest, a hue ramp is a family or an ablation |
-| All 33 result plots whose scripts set a style use open axes; none of the 50 has a grid | `anchor` presets: left and bottom spines, no grid |
-| 25 place the legend outside the data, most often one for all panels | `fs.legend_row(fig)` |
-| 23 use arrows, many for "higher/lower is better"; 14 print values; 14 draw reference lines | `R.metric_panels(better=, refs=)` |
-| 8 composites use bold lowercase panel letters | `fs.panel_labels(fig, axs)` |
-
-Not copied:
-
-| Problem seen | Here instead |
-|---|---|
-| Text too small in print: placed 7 in wide, 21 of 33 plots have text below 5 pt (median 4.7 pt) | draw at final size, 7–8 pt; QA `Q2-font` |
-| 6 of 24 figures with bars cut the value axis above zero, 7 more start a rank axis at 1 | bars start at zero, or use `R.dots`; QA `Q14-baseline` |
-| Soft greens and reds that merge for colour-blind readers | hues re-picked; six-colour minimum CIEDE2000 is 10 or more |
-| The same legend repeated in every panel; two series with one name | one legend row, unique labels |
-
-## 2. Recent highly cited papers
+# What recent highly cited papers do
 
 Distilled from a corpus of 201 papers and 1,014 figures (2023–2025, six field families).
 144 of those figures were reviewed image by image for style. Full tables, method and
@@ -94,3 +65,28 @@ A figure can count in more than one column.
 `corpus`. They echo each field's common hues and are filtered for colour-vision safety, but
 the curated palettes (`okabe-ito`, `tol-*`) remain the safer default. Check the scores with
 `figstudio palettes`.
+
+## The optional `anchor` look
+
+Applies only when the user asks for `anchor`. It is modelled on the 50 figures in
+[figures4papers](https://github.com/ChenLiu-1996/figures4papers) by Chen Liu, drawn for papers
+at NeurIPS, ICML, ECCV and Nature Machine Intelligence. It is a matter of taste, with no
+measured advantage. Measurements and notes per figure: `corpus/figures4papers/` in the
+repository.
+
+| Seen in the 50 figures | Rule here |
+|---|---|
+| 47 use colour with a job: 23 by role, 18 for one highlighted series, 3 to carry an annotation, 3 bold "ours" in tables or panels | navy is ours, soft hues are the rest, a hue ramp is a family or an ablation |
+| All 33 result plots whose scripts set a style use open axes; none of the 50 has a grid | `anchor` presets: left and bottom spines, no grid |
+| 25 place the legend outside the data, most often one for all panels | `fs.legend_row(fig)` |
+| 23 use arrows, many for "higher/lower is better"; 14 print values; 14 draw reference lines | `R.metric_panels(better=, refs=)` |
+| 8 composites use bold lowercase panel letters | `fs.panel_labels(fig, axs)` |
+
+Not copied:
+
+| Problem seen | Here instead |
+|---|---|
+| Text too small in print: placed 7 in wide, 21 of 33 plots have text below 5 pt (median 4.7 pt) | draw at final size, 7–8 pt; QA `Q2-font` |
+| 6 of 24 figures with bars cut the value axis above zero, 7 more start a rank axis at 1 | bars start at zero, or use `R.dots`; QA `Q14-baseline` |
+| Soft greens and reds that merge for colour-blind readers | hues re-picked; six-colour minimum CIEDE2000 is 10 or more |
+| The same legend repeated in every panel; two series with one name | one legend row, unique labels |

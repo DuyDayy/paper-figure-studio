@@ -2,7 +2,7 @@
 colour-vision checks, and open in PowerPoint as editable shapes.
 
     import figstudio as fs
-    fig, ax = fs.figure("icml", span="single")      # venue width, default look
+    fig, ax = fs.figure("nature", span="single", preset="nature")
     fs.recipes.lines(ax, x, {"Ours": y1, "Baseline": y2})
     fs.save(fig, "figures/fig2")      # pdf, png, svg, pptx + manifest + QA report
     # after editing figures/fig2.pptx by hand:  figstudio sync figures/fig2.pptx

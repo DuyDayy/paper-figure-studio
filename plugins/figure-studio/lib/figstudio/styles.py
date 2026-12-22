@@ -45,9 +45,7 @@ SERIF = ["Times New Roman", "Nimbus Roman", "TeX Gyre Termes", "Liberation Serif
 SANS = ["Arial", "Liberation Sans", "Nimbus Sans", "Helvetica", "DejaVu Sans"]
 LIBERTINE = ["Linux Libertine O", "Libertinus Serif", "Linux Libertine", *SERIF]
 
-# Used whenever no preset is named: `anchor`, or its small-type version for journals that cap type at 7 pt.
-DEFAULT = "anchor"
-JOURNALS = ("nature", "science", "cell", "pnas")
+DEFAULT = "nature"  # used when no preset is named
 
 # Each preset: font family + sizes (pt) + strokes + decoration + default palette.
 # focus: colour of the highlighted series; the others then take the palette's soft colours, not grey.
@@ -89,19 +87,6 @@ PRESETS = {
     "poster": dict(family=SANS, base=28, small=24, title=34, lw=4.0, axlw=2.0, ms=12, spines="left-bottom",
                    grid=True, legend_frame=False, palette="okabe-ito", panel_style="cs", venue="poster-a0"),
 }
-
-
-def default_for(venue=None):
-    """The preset to use when none is named."""
-    return "anchor-journal" if venue in JOURNALS else DEFAULT
-
-
-def pick(preset=None, venue=None):
-    """Apply `preset`, else the one applied earlier by name, else the default for the venue."""
-    chosen = preset or (None if getattr(mpl, "_figstudio_auto", True) else getattr(mpl, "_figstudio_preset", None))
-    p = apply(chosen or default_for(venue))
-    mpl._figstudio_auto = chosen is None
-    return current_preset(), p
 
 
 def width(venue="nature", span="single"):
@@ -159,13 +144,13 @@ def rc(preset=DEFAULT):
 @contextmanager
 def use(preset=DEFAULT):
     """`with figstudio.use("nature"): fig, ax = figstudio.figure(...)`"""
-    prev = getattr(mpl, "_figstudio_preset", None), getattr(mpl, "_figstudio_auto", True)
+    prev = getattr(mpl, "_figstudio_preset", None)
     with mpl.rc_context(rc(preset)):
-        mpl._figstudio_preset, mpl._figstudio_auto = preset, False
+        mpl._figstudio_preset = preset
         try:
             yield PRESETS[preset]
         finally:
-            mpl._figstudio_preset, mpl._figstudio_auto = prev
+            mpl._figstudio_preset = prev
 
 
 def current_preset():
@@ -175,5 +160,5 @@ def current_preset():
 def apply(preset=DEFAULT):
     """Apply a preset globally (for scripts); prefer `use()` in libraries."""
     mpl.rcParams.update(rc(preset))
-    mpl._figstudio_preset, mpl._figstudio_auto = preset, False
+    mpl._figstudio_preset = preset
     return PRESETS[preset]

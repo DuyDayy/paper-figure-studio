@@ -36,8 +36,8 @@ Then ask in plain words, in any language:
   survival curves, Pareto fronts, image grids and so on).
 - **Draws at the final size.** Column widths for Nature, Science, Cell, IEEE, ACM, NeurIPS,
   ICML, ACL, CVPR, LNCS and others, plus slides and A0 posters. 16 style presets set fonts,
-  strokes, grid and palette. The default, `anchor`, keeps navy for your method and soft hues
-  for the rest.
+  strokes, grid and palette. Ask for `anchor` to get navy for your method and soft hues for
+  the rest.
 - **Checks the result.** Every save runs a QA pass: font size at print size, overlapping or
   clipped text, width against the venue, colour separation under three kinds of colour
   blindness and in grayscale, text contrast, rainbow colour maps, and more.
@@ -75,7 +75,7 @@ the slide as the script drew it, which is what tells your edits apart from new d
 import figstudio as fs
 from figstudio import recipes as R
 
-fig, ax = fs.figure(venue="neurips", span="single", aspect=0.6)
+fig, ax = fs.figure(preset="neurips", span="single", aspect=0.6)
 R.lines(ax, steps, {"Ours": ours, "PPO": ppo}, err={"Ours": ours_sd, "PPO": ppo_sd},
         highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate")
 fs.save(fig, "figures/fig2")
@@ -95,7 +95,7 @@ well known, not that its figures are good, and medicine (17 papers) and the soci
 (5) are thinly covered. Established guidance (Okabe-Ito, Paul Tol, ColorBrewer, viridis)
 takes precedence where the two disagree.
 
-The default look, `anchor`, is modelled on
+The optional `anchor` look is modelled on
 [figures4papers](https://github.com/ChenLiu-1996/figures4papers) by Chen Liu (scripts and figures
 under CC BY-NC 4.0). This repository contains none of its code, images or data, only
 [measurements and notes](corpus/figures4papers/findings.md); the plotting code and the final

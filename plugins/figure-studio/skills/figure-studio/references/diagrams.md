@@ -43,7 +43,7 @@ d.save("figures/method")
 
 ## Design rules
 
-- House look: near-black edges on pastel fills. Give each input stream one colour and keep it
+- Give each input stream one colour and keep it
   through its encoder; use a new colour where the streams merge. In an RL or pre-training
   pipeline mark what is frozen and what is trained, in words or with one icon each.
 - To compare two ideas, draw the same base picture twice and change only the part that

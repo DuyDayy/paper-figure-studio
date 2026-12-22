@@ -23,13 +23,13 @@ def figure(venue=None, span="single", aspect=0.62, height=None, nrows=1, ncols=1
            **subplot_kw):
     """Create a figure at its final print size.
 
-    preset: the look; without one, `anchor` (or `anchor-journal` for Nature, Science, Cell and PNAS).
     venue: a key of styles.VENUES (default: the preset's venue). span: single | wide | 1.5 | fraction.
     aspect: height/width of the whole figure when height (inches) is not given.
     mosaic: a subplot_mosaic layout string/list, e.g. "AAB;CDB".
     Returns (fig, axes) like plt.subplots, or (fig, dict) for a mosaic.
     """
-    preset, p = styles.pick(preset, venue)
+    preset = preset or styles.current_preset()
+    p = styles.apply(preset)
     venue = venue or p["venue"]
     w = styles.width(venue, span)
     h = height or w * aspect

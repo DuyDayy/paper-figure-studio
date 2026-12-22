@@ -71,7 +71,7 @@ Composites: multi-panel figures with a/b/c labels (Nature style) or (a)/(b) (CS 
 
 ## 5. Style presets
 
-`anchor` is the default and the preferred look (`anchor-journal` for journals that cap type at 7 pt); see `corpus/figures4papers/findings.md` for its source. Others: `nature`, `science`, `cell` (journal sans, 7 pt, thin spines), `ieee`, `acm`, `neurips`, `icml`, `acl`, `cvpr` (venue column widths and serif/sans as the template uses), `minimal` (Tufte-like: no box, direct labels), `seaborn-paper` (light grid), `dark-slide`, `poster`. A preset sets: font family and sizes (title/label/tick/legend/annotation), line widths, marker size, spine visibility, grid, legend frame, figure widths (single/1.5/double column), DPI, palette.
+`nature`, `science`, `cell` (journal sans, 7 pt, thin spines), `ieee`, `acm`, `neurips`, `icml`, `acl`, `cvpr` (venue column widths and serif/sans as the template uses), `minimal` (Tufte-like: no box, direct labels), `seaborn-paper` (light grid), `dark-slide`, `poster`, and on request `anchor` / `anchor-journal` (source: `corpus/figures4papers/findings.md`). A preset sets: font family and sizes (title/label/tick/legend/annotation), line widths, marker size, spine visibility, grid, legend frame, figure widths (single/1.5/double column), DPI, palette.
 Venue widths come from the official templates (measured by compiling the class where available; listed in `references/styles-venues.md`).
 
 ## 6. Corpus study (~200 papers)

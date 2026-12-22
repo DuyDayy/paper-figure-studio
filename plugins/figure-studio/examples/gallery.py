@@ -22,10 +22,10 @@ def done(fig, name, **kw):
     print(f"{name:22s}", fs.qa.summarize(fs.qa.check(fig, **{k: fig._figstudio.get(k) for k in ("venue", "preset")})).splitlines()[0])
 
 
-# 0. the default look: metric panels, ablation ramp, highlighted curve
+# 0. the optional `anchor` look: metric panels, ablation ramp, highlighted curve
 cols = fs.palettes.roles("Ours", ["Ours w/o both", "Ours w/o memory"], ["BM25", "DPR", "ColBERT"])
 names = list(cols)
-fig, axs = fs.figure(venue="icml", span="wide", ncols=4, aspect=0.27)
+fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=4, aspect=0.27)
 R.metric_panels(axs, names, {"Recall@10": [.52, .61, .66, .64, .71, .78], "nDCG@10": [.41, .50, .55, .53, .60, .66],
                              "MRR": [.38, .47, .52, .49, .57, .63], "Latency (s)": [.12, .35, .81, .40, .44, .47]},
                 err={k: [.02, .03, .02, .03, .02, .02] for k in ("Recall@10", "nDCG@10", "MRR")},
@@ -33,7 +33,7 @@ R.metric_panels(axs, names, {"Recall@10": [.52, .61, .66, .64, .71, .78], "nDCG@
 fs.legend_row(fig)
 done(fig, "metrics_anchor")
 
-fig, axs = fs.figure(venue="icml", span="wide", ncols=2, aspect=0.36)
+fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=2, aspect=0.36)
 x = np.arange(0, 9)
 R.lines(axs[0], x, {"SFT": 40 + 9 * np.log1p(x), "DPO": 40 + 13 * np.log1p(x), "Ours": 40 + 19 * np.log1p(x)},
         highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate (%)")
@@ -42,7 +42,7 @@ R.bars(axs[1], ["Math", "Code", "Chat"], {"SFT": [41, 38, 60], "DPO": [48, 45, 6
 fs.panel_labels(fig, axs)
 done(fig, "curves_anchor")
 
-d = fs.Diagram(venue="icml", span="wide")
+d = fs.Diagram(preset="anchor", venue="icml", span="wide")
 d.box("s", (0, 1), "Sequence", color="green")
 d.box("g", (0, 0), "Structure", color="blue")
 d.box("p", (0, -1), "Properties", color="yellow")
@@ -59,7 +59,7 @@ d.draw()
 done(d.fig, "diagram_anchor")
 
 rng2 = np.random.default_rng(3)
-fig, axs = fs.figure(venue="nature", span="wide", ncols=3, aspect=0.3)
+fig, axs = fs.figure(preset="anchor-journal", venue="nature", span="wide", ncols=3, aspect=0.3)
 R.bar_points(axs[0], {"Vehicle": rng2.normal(1, .2, 8), "Drug A": rng2.normal(1.6, .3, 8), "Drug B": rng2.normal(1.2, .25, 8)},
              comparisons=[(0, 1, "P = 0.002")], ylabel="Fold change")
 R.heatmap(axs[1], rng2.uniform(0, 1, (4, 5)), row_labels=list("ABCD"), col_labels=["d1", "d2", "d3", "d4", "d5"], cmap="Blues",

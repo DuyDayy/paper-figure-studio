@@ -34,9 +34,9 @@ and measures the smallest CIEDE2000 difference between the data colours:
 
 ## Meaningful colour
 
-- One method, one colour, across the whole paper. "Ours" is navy `#0F4D92` in the house look,
-  the only dark colour in the figure; baselines get calmer hues. In other presets use
-  vermilion `#D55E00` or blue `#0072B2`.
+- One method, one colour, across the whole paper. "Ours" usually gets the most salient
+  colour (vermilion `#D55E00` or blue `#0072B2`; navy `#0F4D92` in the `anchor` look);
+  baselines get calmer hues or greys.
 - Use saturation for emphasis, not for decoration; keep backgrounds white.
 - Semantic colours: red/orange for worse or negative, blue for better or positive (and
   explain it); keep that mapping consistent.

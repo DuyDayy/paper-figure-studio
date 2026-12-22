@@ -317,14 +317,16 @@ def preset_colours_are_distinguishable():
 
 
 @test
-def default_look():
+def anchor_look_is_opt_in():
     import subprocess
     # a fresh process, because earlier tests applied presets by name
     code = ("import figstudio as fs\n"
             "get = lambda **k: fs.figure(**k)[0]._figstudio['preset']\n"
-            "print(get(), get(venue='icml'), get(venue='nature'), get(venue='acl'), get(preset='ieee'), get(venue='nature'))")
+            "print(get(), get(venue='icml'), fs.Diagram(venue='icml').preset)\n"
+            "with fs.use('anchor'): print(get(venue='icml'))\n"
+            "print(get(), get(preset='anchor', venue='icml'))")
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert r.stdout.split() == ["anchor", "anchor", "anchor-journal", "anchor", "ieee", "ieee"], (r.stdout, r.stderr)
+    assert r.stdout.split() == ["nature"] * 3 + ["anchor", "nature", "anchor"], (r.stdout, r.stderr)
 
 
 @test

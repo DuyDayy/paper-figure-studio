@@ -2,10 +2,10 @@
 
 ## 0.3.0 (unreleased)
 
-- **New default look, `anchor`**: navy for the proposed method, soft hues for the rest, open
-  axes, no grid. It is modelled on [figures4papers](https://github.com/ChenLiu-1996/figures4papers)
-  and used whenever no preset is named, with smaller type for Nature, Science, Cell and PNAS.
-  Scripts that name a preset draw as before; scripts that do not will change (before: `nature`).
+- **New optional look, `anchor`** (`anchor-journal` with smaller type): navy for the proposed
+  method, soft hues for the rest, open axes, no grid. It is modelled on
+  [figures4papers](https://github.com/ChenLiu-1996/figures4papers). The default stays `nature`,
+  so existing scripts draw as before.
 - `palettes.roles()` (ours, ablations, baselines), `recipes.metric_panels()` (one panel per
   metric) and `legend_row()` (one legend for all panels).
 - QA warns about bars whose axis does not include zero (`Q14-baseline`).

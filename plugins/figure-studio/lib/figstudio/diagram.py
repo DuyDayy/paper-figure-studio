@@ -33,7 +33,8 @@ class Diagram:
     def __init__(self, venue=None, span="single", height=None, preset=None, unit=None, fontsize=None):
         """height: inches, or None to fit the content's aspect ratio when saving.
         unit: inches per diagram unit (default: chosen at save time to fill the width)."""
-        preset, self.p = styles.pick(preset, venue)
+        preset = preset or styles.current_preset()
+        self.p = styles.apply(preset)
         self.preset = preset
         self.venue = venue or self.p["venue"]
         self.span = span
