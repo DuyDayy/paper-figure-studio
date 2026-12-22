@@ -117,6 +117,8 @@ class Diagram:
         if n["kind"] == "circle":
             r = w / 2
             return {"r": (x + r, y), "l": (x - r, y), "t": (x, y + r), "b": (x, y - r)}[side]
+        if n["kind"] == "tensor":  # the front sheet of the stack
+            x, y, w, h = x - 0.12, y - 0.12, w - 0.24, h - 0.24
         slant = 0.09 * w if n["kind"] == "io" else 0  # slanted side at mid-height
         return {"r": (x + w / 2 - slant, y), "l": (x - w / 2 + slant, y), "t": (x, y + h / 2), "b": (x, y - h / 2)}[side]
 

@@ -1,0 +1,70 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash   # Git Bash on Windows, as the launcher needs
+env:
+  PLUGIN: plugins/figure-studio
+
+jobs:
+  tests:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - run: $PLUGIN/bin/figstudio doctor
+      - run: $PLUGIN/bin/figstudio run $PLUGIN/tests/run_tests.py
+      - run: $PLUGIN/bin/figstudio run $PLUGIN/examples/gallery.py out/gallery
+
+  oldest-python:
+    name: Python 3.10
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: tests
+        run: >
+          PYTHONPATH=$PLUGIN/lib MPLBACKEND=Agg uv run --no-project --python 3.10
+          --with matplotlib --with numpy --with python-pptx --with pillow --with lxml
+          python $PLUGIN/tests/run_tests.py
+
+  libreoffice:
+    name: slides look right in LibreOffice
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: install LibreOffice
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-impress fonts-liberation poppler-utils
+      - run: $PLUGIN/bin/figstudio run $PLUGIN/examples/gallery.py out/gallery
+      - run: $PLUGIN/bin/figstudio run $PLUGIN/tests/compare_libreoffice.py out/gallery out/compare
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: libreoffice-comparison
+          path: out/compare/*_compare.png

@@ -24,6 +24,12 @@ CATEGORICAL = {
     "tableau10": ["#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC948", "#B07AA1", "#FF9DA7", "#9C755F", "#BAB0AC"],
     # Restrained journal-like set: dark blue, vermilion, teal, ochre, grey.
     "journal": ["#1F4E79", "#C0392B", "#16A085", "#D4A017", "#7F8C8D", "#6C3483"],
+    # Preset defaults: the three looks above with lightness and hue nudged (hue families kept) until the
+    # first six colours stay apart under deutan, protan and tritan simulation (CIEDE2000 >= 9.5).
+    "journal-safe": ["#2A4760", "#CE2C22", "#34B09E", "#CF9E25", "#787C79", "#7E389C"],
+    "tableau-safe": ["#4F78AE", "#F8912B", "#CD4E4D", "#66B7AE", "#85B173", "#A16F87",
+                     "#EDC948", "#FF9DA7", "#9C755F", "#BAB0AC"],
+    "dark2-safe": ["#CA5007", "#8C82EE", "#329D71", "#EA55A2", "#D4A30D", "#666666", "#66A61E", "#A6761D"],
     # Pastel fills for diagram boxes (pair with dark text).
     "diagram-pastel": ["#DCE9F5", "#FCE5CD", "#D9EAD3", "#EAD1DC", "#FFF2CC", "#E1D5E7", "#F4CCCC", "#D0E0E3"],
 }
@@ -37,7 +43,7 @@ HIGHLIGHT = {"focus": "#D55E00", "context": "#B0B0B0", "context-dark": "#707070"
 def _learned():
     p = os.path.join(os.path.dirname(__file__), "palettes_learned.json")
     if os.path.exists(p):
-        with open(p) as f:
+        with open(p, encoding="utf-8") as f:
             return json.load(f)
     return {}
 

@@ -86,9 +86,9 @@ def cmd_table(a):
         better = [None if b in ("", "-", "none") else b for b in better]
     t = from_csv(a.csv, better=better, decimals=a.decimals, caption=a.caption, label=a.label)
     base = a.out or os.path.splitext(a.csv)[0]
-    with open(base + ".tex", "w") as f:
+    with open(base + ".tex", "w", encoding="utf-8") as f:
         f.write(t.to_latex())
-    with open(base + ".md", "w") as f:
+    with open(base + ".md", "w", encoding="utf-8") as f:
         f.write(t.to_markdown())
     t.to_pptx(base + ".pptx")
     print(f"wrote {base}.tex, {base}.md, {base}.pptx")

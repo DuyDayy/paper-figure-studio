@@ -34,6 +34,9 @@ d.save("figures/method")
   they stay legible over lines. Dashed arrows for optional or inference-only paths.
   For a feedback loop use `style="elbow", sides=("b","b")` (or `("t","t")`): the arrow goes
   around the boxes at distance `loop=0.45`.
+  On the slide, straight and elbow arrows are connectors glued to the boxes and follow when
+  a box is moved. Curved arrows are plain shapes, so avoid them if the user wants to
+  rearrange the diagram by hand.
 - `group(keys, label, color)` — tinted, dashed container for a stage or module.
 - `row([(key, text), ...], start=(x, y), gap=0.6)` — lay out and chain a sequence.
 - `text(key, (x, y), "label")` — free annotation.

@@ -246,7 +246,7 @@ class Table:
 
 def from_csv(path, **kw):
     import csv
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.reader(f))
     header, body = rows[0], rows[1:]
 
