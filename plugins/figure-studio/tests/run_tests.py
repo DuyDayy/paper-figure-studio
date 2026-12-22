@@ -317,6 +317,63 @@ def preset_colours_are_distinguishable():
 
 
 @test
+def default_look():
+    import subprocess
+    # a fresh process, because earlier tests applied presets by name
+    code = ("import figstudio as fs\n"
+            "get = lambda **k: fs.figure(**k)[0]._figstudio['preset']\n"
+            "print(get(), get(venue='icml'), get(venue='nature'), get(venue='acl'), get(preset='ieee'), get(venue='nature'))")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.stdout.split() == ["anchor", "anchor", "anchor-journal", "anchor", "ieee", "ieee"], (r.stdout, r.stderr)
+
+
+@test
+def colours_by_role():
+    c = palettes.roles("Ours", ["v1", "v2"], ["a", "b", "c", "d", "e"])
+    assert list(c)[-1] == "Ours" and c["Ours"] == "#0F4D92"
+    assert C.luminance(c["v1"]) > C.luminance(c["v2"]) > C.luminance(c["Ours"])
+    four = list(palettes.roles("Ours", ["v1", "v2"], ["a", "b", "c", "d"]).values())
+    for kind in (None, "deutan", "protan", "tritan"):
+        assert C.min_pairwise(four, kind)[0] >= 10, kind
+    fam = palettes.roles("Ours", baselines={"x": ["s", "l"], "y": ["t"]})
+    assert C.luminance(fam["s"]) > C.luminance(fam["l"])
+    try:
+        palettes.roles("Ours", baselines=list("abcdefgh"))
+        raise SystemError
+    except ValueError:
+        pass
+    fig, ax = fs.figure(preset="anchor")
+    R.lines(ax, [0, 1], {"a": [0, 1], "Ours": [0, 2]}, highlight="Ours")
+    assert ax.get_lines()[1].get_color() == "#0F4D92" and ax.get_lines()[0].get_color() != "#B0B0B0"
+
+
+@test
+def metric_panels_share_one_legend():
+    from pptx import Presentation
+    fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=2, aspect=0.4)
+    R.metric_panels(axs, ["a", "Ours"], {"Acc": [80, 82], "RMSE": [.4, .3]}, better={"RMSE": "min"}, highlight="Ours",
+                    refs={"Chance": {"Acc": 50}})
+    leg = fs.legend_row(fig)
+    assert [t.get_text() for t in leg.get_texts()] == ["a", "Ours", "Chance"]
+    assert axs[0].get_ylim()[0] == 0 and axs[1].get_title() == "RMSE \u2193"
+    r = fs.save(fig, f"{TMP}/mp/fig", quiet=True)
+    assert not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    names = [s.name for s in walk(Presentation(f"{TMP}/mp/fig.pptx").slides[0].shapes)]
+    assert "Legend" in names, names[:40]
+
+
+@test
+def qa_flags_cut_bar_axes():
+    def codes(lim, **kw):
+        fig, ax = fs.figure(preset="anchor")
+        (ax.barh if kw else ax.bar)([0, 1], [.80, .82])
+        (ax.set_xlim if kw else ax.set_ylim)(lim)
+        return {c for _, c, _ in fs.qa.check(fig)}
+    assert "Q14-baseline" in codes((.75, .85)) and "Q14-baseline" in codes((.75, .85), h=1)
+    assert "Q14-baseline" not in codes((0, 1)) and "Q14-baseline" not in codes((0, 1), h=1)
+
+
+@test
 def every_command_runs():
     """Drive the real command line, not the Python API behind it."""
     import contextlib

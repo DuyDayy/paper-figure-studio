@@ -33,8 +33,7 @@ class Diagram:
     def __init__(self, venue=None, span="single", height=None, preset=None, unit=None, fontsize=None):
         """height: inches, or None to fit the content's aspect ratio when saving.
         unit: inches per diagram unit (default: chosen at save time to fill the width)."""
-        preset = preset or styles.current_preset()
-        self.p = styles.apply(preset)
+        preset, self.p = styles.pick(preset, venue)
         self.preset = preset
         self.venue = venue or self.p["venue"]
         self.span = span
@@ -70,7 +69,7 @@ class Diagram:
                     fs=fontsize or (self.fs if kind != "note" else self.fs - 1),
                     bold=bold if bold is not None else kind == "model",
                     fill=fill or (C.to_hex(C.tint(acc, 0.72 if kind == "model" else 0.85))),
-                    edge=edge or C.to_hex(C.shade(acc, 0.15)), image=image, z=2 + 0.01 * self._k)
+                    edge=edge or self.p.get("node_edge") or C.to_hex(C.shade(acc, 0.15)), image=image, z=2 + 0.01 * self._k)
         self._k += 1
         self.nodes[key] = node
         self.items.append(node)

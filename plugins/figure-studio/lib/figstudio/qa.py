@@ -96,7 +96,7 @@ def check(fig, venue=None, span=None, preset=None, min_pt=None):
             add("WARN", "Q1-size", f"width {w_in:.2f} in matches neither the {venue} column ({single:.2f} in) "
                                    f"nor full width ({wide:.2f} in); LaTeX will rescale and font sizes will drift")
     # Q2 font size
-    floor = min_pt or (5.0 if (preset or "") in ("nature", "science", "cell") else 6.0)
+    floor = min_pt or (5.0 if (preset or "") in ("nature", "science", "cell", "anchor-journal") else 6.0)
     texts = _visible_texts(fig)
     small = [(t.get_fontsize(), t.get_text()) for t in texts if t.get_fontsize() < floor]
     if small:
@@ -210,6 +210,18 @@ def check(fig, venue=None, span=None, preset=None, min_pt=None):
     for ax in fig.get_axes():
         if ax.name == "3d":
             add("INFO", "Q12-3d", "3-D axes distort comparisons; prefer small multiples or a heatmap")
+        for bc in ax.containers:  # Q14 bars encode length, so the value axis has to include zero
+            if type(bc).__name__ != "BarContainer" or not len(bc.patches):
+                continue
+            flat = getattr(bc, "orientation", "vertical") == "horizontal"
+            lo, hi = sorted(ax.get_xlim() if flat else ax.get_ylim())
+            if (ax.get_xscale() if flat else ax.get_yscale()) == "log":
+                add("INFO", "Q14-baseline", "bars on a log axis have no meaningful length; dots compare better")
+                break
+            if lo > 1e-9 or hi < -1e-9:
+                add("WARN", "Q14-baseline", f"bars on an axis from {lo:.3g} to {hi:.3g} exaggerate differences; "
+                                            "start at zero or use dots with intervals")
+                break
         wedges = [p for p in ax.patches if type(p).__name__ == "Wedge"]
         if len(wedges) > 5:
             add("INFO", "Q12-pie", f"pie with {len(wedges)} slices; a sorted bar chart is easier to read")

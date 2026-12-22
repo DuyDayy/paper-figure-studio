@@ -29,6 +29,9 @@ uv run corpus/analyze.py      # aggregate -> corpus/findings.md and lib/figstudi
 5. **Aggregation** (`analyze.py`): tables per field family and colour-vision-checked
    learned palettes.
 
+A second, smaller study covers the 50 figures of one public repository and has more weight in
+the plugin's defaults: [`figures4papers/`](figures4papers/findings.md).
+
 ## What is stored
 
 | File | Content |

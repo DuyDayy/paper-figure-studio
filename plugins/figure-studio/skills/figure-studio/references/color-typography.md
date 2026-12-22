@@ -5,7 +5,8 @@
 | Data | Palette | figstudio |
 |---|---|---|
 | Unordered groups (methods, classes) | categorical, ≤ 8 colours | `okabe-ito`, `tol-bright`, `tol-vibrant`, `tol-muted`; first six colours of `journal-safe`, `tableau-safe`, `dark2-safe` |
-| One focus series against others | highlight: one saturated colour + greys | `highlight="Ours"` in recipes, `palettes.highlight()` |
+| Ours, its ablations and baselines | roles: navy, a navy ramp, soft hues | `palettes.roles("Ours", variants, baselines)`, palette `anchor` |
+| One focus series against others | highlight: one saturated colour + greys (soft hues in the `anchor` presets) | `highlight="Ours"` in recipes, `palettes.highlight()` |
 | Magnitude (0 → max) | sequential, perceptually uniform | `viridis`, `cividis`, `magma`, `Blues` |
 | Signed deviation around a meaningful centre | diverging | `RdBu_r`, `PuOr`, `BrBG` with `center=0` |
 | Paired/related groups (e.g. base vs. +ours per family) | paired light/dark | `brewer-paired` |
@@ -33,8 +34,9 @@ and measures the smallest CIEDE2000 difference between the data colours:
 
 ## Meaningful colour
 
-- One method, one colour, across the whole paper. "Ours" usually gets the most salient
-  colour (vermilion `#D55E00` or blue `#0072B2`); baselines get calmer hues or greys.
+- One method, one colour, across the whole paper. "Ours" is navy `#0F4D92` in the house look,
+  the only dark colour in the figure; baselines get calmer hues. In other presets use
+  vermilion `#D55E00` or blue `#0072B2`.
 - Use saturation for emphasis, not for decoration; keep backgrounds white.
 - Semantic colours: red/orange for worse or negative, blue for better or positive (and
   explain it); keep that mapping consistent.

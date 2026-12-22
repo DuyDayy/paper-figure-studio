@@ -24,7 +24,8 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    plots in genomics, Pareto fronts in efficient ML...) are listed there too.
 3. **Choose preset and venue** (`references/styles-venues.md`): the venue sets the width
    (`span="single"` column or `"wide"` full width), the preset sets fonts, sizes, strokes,
-   grid and palette. Use one preset for every figure of a paper.
+   grid and palette. Use one preset for every figure of a paper. **Prefer the house look
+   `anchor`** (see below); it is what you get when no preset is named.
 4. **Pick colours deliberately** (`references/color-typography.md`): categorical palette
    for unordered groups, sequential for magnitude, diverging around a meaningful zero,
    `highlight=` when one series (usually "ours") is the point. Give each method the same
@@ -44,6 +45,32 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    lines on to the user, because those edits are not in the new figure (details:
    `references/pptx-roundtrip.md`).
 
+## House look: `anchor`
+
+This is the first choice for every paper, whatever the field. Choose another preset only when
+
+1. the user asks for another look, or the paper already has figures in one (match them);
+2. the venue's own rules contradict it (then follow the rules; Nature, Science, Cell and PNAS
+   need smaller type, which `venue=` handles by itself);
+3. the medium is a slide or a poster (`slide`, `dark-slide`, `poster`).
+
+"The venue is ICML" is not such a reason: write `fs.figure(venue="icml", span="wide")` without
+`preset=`. What makes the look, and what to keep when writing plain matplotlib:
+
+- **Navy means ours.** One dark, saturated colour for the proposed method; softer hues for
+  everything else; ours comes last in every group. `fs.palettes.roles("Ours", variants, baselines)`
+  gives ablations a navy ramp that darkens towards the full method, and related baselines
+  can share a hue.
+- **Open axes, solid strokes, no grid**, sans-serif type, plain centred panel titles.
+- **One small panel per metric** (`R.metric_panels`), with an arrow in the title for the better
+  direction, exact values on the bars and dashed lines for floor and ceiling.
+- **One legend for the whole figure**, in a row under the panels: `fs.legend_row(fig)`.
+- **Diagrams**: rounded pastel boxes with near-black edges, one hue per input stream or role,
+  carried from the input through its encoder.
+
+Two habits of the figures it is modelled on are deliberately not copied: bars that start
+above zero (QA `Q14-baseline`) and very wide canvases whose text shrinks below 5 pt in print.
+
 ## Script template
 
 ```python
@@ -51,18 +78,20 @@ import numpy as np
 import figstudio as fs
 from figstudio import recipes as R
 
-fig, ax = fs.figure(preset="neurips", span="single", aspect=0.6)   # final size
+fig, ax = fs.figure(venue="neurips", span="single", aspect=0.6)    # final size, house look
 R.lines(ax, steps, {"Ours": ours, "PPO": ppo}, err={"Ours": ours_sd, "PPO": ppo_sd},
         highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate")
 fs.save(fig, "figures/fig2")            # + tikz=True for pgfplots, pgf=True for LaTeX fonts
 ```
 
-Multi-panel: `fig, axs = fs.figure(preset="nature", span="wide", ncols=3, aspect=0.33)` or
-`mosaic="AAB;CCB"`, then `fs.panel_labels(fig, axs)`. Diagrams: `fs.Diagram` (see
+Multi-panel: `fig, axs = fs.figure(venue="nature", span="wide", ncols=3, aspect=0.33)` or
+`mosaic="AAB;CCB"`, then `fs.panel_labels(fig, axs)` and, if the panels share series,
+`fs.legend_row(fig)`. Diagrams: `fs.Diagram` (see
 `references/diagrams.md`). Tables: `fs.Table(...).to_latex() / .to_pptx()` (see
 `references/tables.md`). Posters and slides: `references/poster-slide.md`.
 
-Recipes (each docstring says when to use it): `lines`, `bars`, `dots` (estimates with CIs,
+Recipes (each docstring says when to use it): `lines`, `bars`, `metric_panels` (methods on 3–5
+metrics, one panel each), `dots` (estimates with CIs,
 forest plot), `heatmap`, `confusion`, `scatter`, `distribution` (box+strip, violin,
 raincloud, hist, ecdf), `stacked`, `slope`, `pareto`, `ablation`, `calibration`, `roc`,
 `volcano`, `survival`, `bar_points` (replicates + P-value brackets), `image_grid`

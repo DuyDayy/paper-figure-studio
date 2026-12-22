@@ -1,6 +1,6 @@
 {
   "name": "figure-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Publication-quality figures for any field: chart chooser, venue sizes, style presets, palettes scored for colour vision, conventions learned from ~200 recent papers, diagrams, booktabs tables, pgfplots export, QA gate, and editable PowerPoint copies that sync back to PDF/SVG/PNG.",
   "author": {
     "name": "DuyDayy"

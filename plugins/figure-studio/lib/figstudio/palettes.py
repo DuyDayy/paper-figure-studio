@@ -30,6 +30,10 @@ CATEGORICAL = {
     "tableau-safe": ["#4F78AE", "#F8912B", "#CD4E4D", "#66B7AE", "#85B173", "#A16F87",
                      "#EDC948", "#FF9DA7", "#9C755F", "#BAB0AC"],
     "dark2-safe": ["#CA5007", "#8C82EE", "#329D71", "#EA55A2", "#D4A30D", "#666666", "#66A61E", "#A6761D"],
+    # Navy for the proposed method, softer hues for the rest. The look follows figures4papers by Chen Liu
+    # (github.com/ChenLiu-1996/figures4papers, see corpus/figures4papers); the soft colours were re-picked so
+    # that the first six stay apart under colour-vision simulation (CIEDE2000 >= 10).
+    "anchor": ["#0F4D92", "#90D49E", "#BE827E", "#3E95A0", "#92527A", "#E6A164", "#B4B6BA"],
     # Pastel fills for diagram boxes (pair with dark text).
     "diagram-pastel": ["#DCE9F5", "#FCE5CD", "#D9EAD3", "#EAD1DC", "#FFF2CC", "#E1D5E7", "#F4CCCC", "#D0E0E3"],
 }
@@ -71,6 +75,37 @@ def highlight(n_context, focus_index=0, focus=HIGHLIGHT["focus"], context=HIGHLI
     cs = [context] * (n_context + 1)
     cs[focus_index] = focus
     return cs
+
+
+def roles(ours=None, variants=(), baselines=()):
+    """Colours by role: {name: hex}, in drawing order (baselines, variants, ours last).
+
+    ours: navy, the only dark colour. variants: ablations of ours, weakest first; one navy ramp that
+    darkens towards the full method. baselines: a list (one soft hue each, up to six) or
+    {family: [members]} (one hue per family, darker for later members).
+
+        cols = fs.palettes.roles("Ours", ["w/o memory"], ["BM25", "DPR"])
+        R.bars(ax, tasks, values, colors=cols)      # recipes accept the dict
+    """
+    from . import colors as C
+    navy, *soft = CATEGORICAL["anchor"]
+    if len(variants):  # teal and the mid-blue of a variant are easily confused, so teal goes last
+        soft.append(soft.pop(soft.index("#3E95A0")))
+    fams = baselines if isinstance(baselines, dict) else {b: [b] for b in baselines}
+    if len(fams) > len(soft):
+        raise ValueError(f"{len(fams)} baseline colours requested, {len(soft)} available; group them into "
+                         "families: baselines={'family': ['a', 'b']}")
+    out = {}
+    for hue, members in zip(soft, fams.values()):
+        n = len(members)
+        for k, m in enumerate(members):
+            out[m] = C.to_hex(C.tint(hue, 0.6 * (n - 1 - k) / max(1, n - 1)))
+    n = len(variants)
+    for k, v in enumerate(variants):
+        out[v] = C.to_hex(C.tint(navy, 0.7 - (0.35 * k / (n - 1) if n > 1 else 0.2)))
+    if ours is not None:
+        out[ours] = navy
+    return out
 
 
 HUE_FAMILIES = {"blue": "Blues", "orange": "Oranges", "green": "Greens", "purple": "Purples", "red": "Reds",
