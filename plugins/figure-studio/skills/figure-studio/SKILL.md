@@ -21,7 +21,9 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    for the venue if it is not known; it fixes the width, fonts and conventions.
 2. **Choose the chart** from the message and the data shape: read
    `references/chart-chooser.md`. Field conventions (forest plots in medicine, volcano
-   plots in genomics, Pareto fronts in efficient ML...) are listed there too.
+   plots in genomics, Pareto fronts in efficient ML...) are listed there too. For a method,
+   pipeline or overview figure read `references/diagrams.md` instead, and look at a few
+   published ones first: `figstudio refs WORDS --kind pipeline --fetch DIR`.
 3. **Choose preset and venue** (`references/styles-venues.md`): the venue sets the width
    (`span="single"` column or `"wide"` full width), the preset sets fonts, sizes, strokes,
    grid and palette. Use one preset for every figure of a paper. Name it in every

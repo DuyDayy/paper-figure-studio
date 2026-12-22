@@ -8,6 +8,12 @@
   so existing scripts draw as before.
 - `palettes.roles()` (ours, ablations, baselines), `recipes.metric_panels()` (one panel per
   metric) and `legend_row()` (one legend for all panels).
+- **Diagrams**: `stages()` (equal regions per stage), `tokens()` (token strips), `key()`,
+  `encoder` and `decoder` shapes, `mark="frozen"|"trained"` and `stack=` for repeated blocks.
+- **`figstudio refs`** finds published method figures by title words, kind, venue and year, using the
+  index of [Top-Conf Paper Figure Gallery](https://github.com/qwdwqfwq/topconf-paper-figure-gallery).
+  The search runs on your machine.
+- `corpus/figure1-gallery/`: measurements of 600 method figures and a review of 96.
 - QA warns about bars whose axis does not include zero (`Q14-baseline`).
 - `corpus/figures4papers/`: measurements and style notes for its 50 figures.
 

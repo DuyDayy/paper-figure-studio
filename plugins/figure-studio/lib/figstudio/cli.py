@@ -95,6 +95,23 @@ def cmd_table(a):
     return 0
 
 
+def cmd_refs(a):
+    from . import refs
+    index = refs.load(a.refresh)
+    hits = refs.search(" ".join(a.query), a.kind, a.venue, a.year, a.tier, a.n, index)
+    if not hits:
+        print("no match; titles are searched, so try the field's usual words (agent, retrieval, diffusion ...)")
+        return 1
+    paths = refs.fetch(hits, a.fetch) if a.fetch else [None] * len(hits)
+    for x, p in zip(hits, paths):
+        tier = f", {refs.tier_of(x)}" if refs.tier_of(x) else ""
+        print(f"[{x['pattern']}] {' '.join(x['title'].split())} ({x['venue'].upper()} {x['year']}{tier})")
+        print(f"    paper {x['paper']}")
+        print(f"    {'file ' + p if p else 'image ' + refs.image_url(x)}")
+    print("\nFor layout ideas only: the figures belong to their authors, so do not copy or redistribute them.")
+    return 0
+
+
 def cmd_doctor(a):
     import platform
     ok = True
@@ -163,6 +180,16 @@ def main(argv=None):
     s.add_argument("--label")
     s.add_argument("--out")
     s.set_defaults(f=cmd_table)
+    s = sub.add_parser("refs", help="find published method figures (Figure 1s) to look at before drawing one")
+    s.add_argument("query", nargs="*", help="words to look for in paper titles; the search runs on this machine")
+    s.add_argument("--kind", choices=["architecture", "conceptual", "framework", "pipeline", "taxonomy", "teaser"])
+    s.add_argument("--venue", choices=["iclr", "icml", "neurips", "cvpr", "acl", "aaai"])
+    s.add_argument("--year", type=int)
+    s.add_argument("--tier", choices=["best", "oral", "spotlight"])
+    s.add_argument("-n", type=int, default=8)
+    s.add_argument("--fetch", metavar="DIR", help="also download the figures found into DIR, for viewing")
+    s.add_argument("--refresh", action="store_true", help="download the index again")
+    s.set_defaults(f=cmd_refs)
     s = sub.add_parser("manifest", help="print a figure's manifest")
     s.add_argument("target")
     s.set_defaults(f=cmd_manifest)

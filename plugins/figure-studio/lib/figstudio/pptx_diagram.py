@@ -14,6 +14,8 @@ SITES = {"ellipse": {"t": 0, "l": 2, "b": 4, "r": 6}}
 FOUR = {"t": 0, "l": 1, "b": 2, "r": 3}
 # where the sites of our own outlines sit, as fractions of the width and height
 OUTLINE_SITES = {"io": {"t": (.5, 0), "l": (.09, .5), "b": (.5, 1), "r": (.91, .5)},
+                 "encoder": {"t": (.5, .11), "l": (0, .5), "b": (.5, .89), "r": (1, .5)},
+                 "decoder": {"t": (.5, .11), "l": (0, .5), "b": (.5, .89), "r": (1, .5)},
                  "default": {"t": (.5, 0), "l": (0, .5), "b": (.5, 1), "r": (1, .5)}}
 ANGLE = {"t": 16200000, "l": 10800000, "b": 5400000, "r": 0}
 
@@ -96,14 +98,17 @@ def restructure(tree, meta, node_cls):
         shapes, texts = [x for x in ls if x["type"] == "path"], [x for x in ls if x["type"] == "text"]
         others = [x for x in ls if x["type"] == "image"]
         info = nodes.get(name)
-        single = (info is not None and info["kind"] not in ("tensor", "image")) or name.startswith("group ") \
+        single = (info is not None and info["kind"] not in ("tensor", "image", "tokens") and not info.get("composite")) or name.startswith("group ") \
             or name.endswith(" label")
         if single and not others and (shapes or info) and (texts or shapes) and len(shapes) <= 2:
             out.append(dict(type="path", kind="node", name=name, outline=info["kind"] if info else "box",
                             shape=shapes[0] if shapes else None, lid=shapes[1] if len(shapes) == 2 else None,
                             texts=texts, box=info["box"] if info else None))
             return
-        if isinstance(n, dict) or name in nodes or name in arrows:
+        if isinstance(n, dict) or name in nodes or name in arrows or name.startswith("key "):
+            for part in shapes:
+                if info and part.get("name") == "layer0":
+                    part["outline"] = info["kind"]
             out.append(n)
             return
         for c in n.children:

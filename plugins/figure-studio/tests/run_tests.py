@@ -306,6 +306,94 @@ def diagram_layout_edits_survive_relabelling():
     assert run.text == "New encoder" and run.font.italic
 
 
+def staged_diagram(path, text="Block"):
+    fs.apply("icml")
+    d = fs.Diagram(venue="icml", span="wide")
+    d.tokens("tok", (0, 0), ["a", "...", "b"], color=["blue", "gray", "green"])
+    d.box("enc", (2.4, 0), "Enc", kind="encoder", mark="frozen", w=1.2)
+    d.box("bb", (5, 0.6), text, kind="model", stack=2, mark="trained")
+    d.box("dec", (7.6, 0), "Dec", kind="decoder")
+    d.arrow("tok", "enc")
+    d.arrow("enc", "bb", style="elbow", sides=("r", "l"))
+    d.arrow("bb", "dec", style="elbow", sides=("t", "t"))
+    d.stages([(["tok", "enc"], "1. In"), (["bb"], "2. Mid"), (["dec"], "3. Out")])
+    d.key([("frozen", "frozen"), ("dashed", "optional"), ("blue", "text")] + [("green", f"entry {i}") for i in range(9)])
+    return d, d.save(path, quiet=True)
+
+
+@test
+def staged_diagram_is_aligned_and_glued():
+    p = f"{TMP}/st/d"
+    d, r = staged_diagram(p)
+    assert not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    boxes = [d._group_box(g) for g in d.items if g["kind"] == "group"]
+    assert len({(round(b[2], 6), round(b[3], 6)) for b in boxes}) == 1, "stages differ in height"
+    assert all(a[1] < b[0] for a, b in zip(boxes, boxes[1:])), "stages overlap"
+    assert len(d._layout_key(d.unit_in)["rows"]) > 1, "a long key must wrap"
+    prs, s = shapes_of(p + ".pptx")
+    ids = {x.shape_id for v in s.values() for x in v}
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    ends = [e for v in s.values() for x in v for t in ("stCxn", "endCxn") for e in x._element.iter(ns + t)]
+    assert len({(e.getparent(), e.tag) for e in ends}) == 6 and all(int(e.get("id")) in ids for e in ends)
+    for name in ("tok", "enc", "bb", "key frozen"):
+        assert s[name][0].shape_type == 6, f"{name} must be one group"  # 6: MSO group
+    for bad in (dict(mark="cold"), dict(kind="io", stack=2)):
+        try:
+            d.box("bad", (0, 0), "x", **bad)
+            raise SystemError(bad)
+        except ValueError:
+            pass
+
+
+@test
+def moved_marked_box_survives_new_text():
+    p = f"{TMP}/st2/d"
+    staged_diagram(p)
+    prs, s = shapes_of(p + ".pptx")
+    s["bb"][0].top += 200000
+    prs.save(p + ".pptx")
+    moved = absolute(p + ".pptx", "sheet1")  # a part of the group, at its place on the slide
+    staged_diagram(p, "Layer")
+    assert max(abs(a - b) for a, b in zip(absolute(p + ".pptx", "sheet1"), moved)) < 5
+    _, s = shapes_of(p + ".pptx")
+    assert "Layer" in [c.text_frame.text for c in s["bb"][0].shapes if c.has_text_frame]
+
+
+@test
+def refs_search_is_local_and_checked():
+    from figstudio import refs
+    x = dict(venue="icml", year=2025, authors=[], pattern="pipeline", paper="https://example.org/1", w=2, h=1)
+    idx = [dict(x, id="a", title="Agents with Tool Use", image="images/icml/a.jpg"),
+           dict(x, id="b", title="Tool Learning", image="images/icml/b.jpg", year=2027),
+           dict(x, id="c", title="Diffusion for Agent Tools", image="images/icml/c.jpg", pattern="teaser", award="Best")]
+    ids = lambda *a, **k: [h["id"] for h in refs.search(*a, index=idx, **k)]
+    assert ids("tool agents")[-1] == "b" and ids("tools", kind="teaser") == ["c"] and ids("tool", year=2027) == ["b"]
+    assert ids("", tier="best") == ["c"] and ids("protein") == []
+    for path in ("images/../../x.jpg", "https://evil.example/x.jpg", "images/x.sh"):
+        try:
+            refs.image_url(dict(x, image=path))
+            raise SystemError(path)
+        except ValueError:
+            pass
+    old = refs._get, os.environ.get("FIGSTUDIO_GALLERY")
+    try:
+        import json
+        import contextlib
+        import io
+        from figstudio import cli
+        refs._get = lambda url, limit: b"\xff\xd8 test"
+        os.environ["FIGSTUDIO_GALLERY"] = f"{TMP}/idx.json"
+        json.dump(idx, open(f"{TMP}/idx.json", "w", encoding="utf-8"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["refs", "agent", "--fetch", f"{TMP}/refs"])
+        assert not code and "Agents with Tool Use" in out.getvalue()
+        assert {"a.jpg", "c.jpg", "SOURCES.md", ".gitignore"} == set(os.listdir(f"{TMP}/refs"))
+    finally:
+        refs._get = old[0]
+        os.environ.pop("FIGSTUDIO_GALLERY") if old[1] is None else os.environ.update(FIGSTUDIO_GALLERY=old[1])
+
+
 @test
 def preset_colours_are_distinguishable():
     from figstudio import styles

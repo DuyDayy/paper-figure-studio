@@ -68,6 +68,31 @@ R.scatter(axs[2], rng2.normal(size=80), rng2.normal(size=80), xlabel="Predicted"
 fs.panel_labels(fig, axs)
 done(fig, "bio_anchor")
 
+# method figure with stages, token strips, frozen/trained marks and a key
+fs.apply("icml")
+d = fs.Diagram(venue="icml", span="wide")
+d.box("img", (0, 0.75), "Image", kind="io", color="gray", w=1.3)
+d.tokens("txt", (0, -0.75), ["a", "red", "...", "car"], color="gray", size=0.36)
+d.box("ve", (2.0, 0.75), "Image\nenc.", kind="encoder", color="blue", mark="frozen", w=1.2, h=1)
+d.box("te", (2.0, -0.75), "Text\nenc.", kind="encoder", color="green", mark="frozen", w=1.2, h=1)
+d.tokens("z", (4.55, 0), ["v", "v", "v", "t", "t"], color=["blue"] * 3 + ["green"] * 2, size=0.36)
+d.box("ad", (4.55, 1.05), "Adapter", color="orange", mark="trained", h=0.7)
+d.box("bb", (7.1, 0), "Transformer\nblock × N", kind="model", color="purple", stack=2, w=1.7, h=1.1, mark="trained")
+d.box("dec", (9.75, 0), "Decoder", kind="decoder", color="purple", mark="trained", w=1.3, h=1)
+d.box("y", (11.55, 0), "Answer", kind="io", color="gray", w=1.3)
+for a, b in (("img", "ve"), ("txt", "te"), ("z", "bb"), ("bb", "dec"), ("dec", "y")):
+    d.arrow(a, b)
+d.arrow("ve", "z", style="elbow", sides=("r", "l"))
+d.arrow("te", "z", style="elbow", sides=("r", "l"))
+d.arrow("ad", "z", sides=("b", "t"))
+d.arrow("dec", "bb", "gradient", style="elbow", sides=("b", "b"), dashed=True)
+d.stages([(["img", "txt", "ve", "te"], "1. Encode", "blue"), (["z", "ad"], "2. Align", "orange"),
+          (["bb", "dec", "y"], "3. Generate", "purple")])
+d.key([("frozen", "frozen"), ("trained", "trained"), ("solid", "forward"), ("dashed", "backward"),
+       ("blue", "image tokens"), ("green", "text tokens")])
+d.draw()
+done(d.fig, "stages_icml")
+
 # 1. training curves with bands, direct labels (NeurIPS)
 fig, ax = fs.figure(preset="neurips", span="single", aspect=0.55)
 steps = np.arange(0, 101, 5)

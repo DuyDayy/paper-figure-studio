@@ -32,6 +32,9 @@ uv run corpus/analyze.py      # aggregate -> corpus/findings.md and lib/figstudi
 A second, smaller study covers the 50 figures of one public repository. It is the source of the
 optional `anchor` look: [`figures4papers/`](figures4papers/findings.md).
 
+A third study measures 600 method figures ("Figure 1"s) from six ML conferences and guides the
+diagram engine: [`figure1-gallery/`](figure1-gallery/findings.md).
+
 ## What is stored
 
 | File | Content |
