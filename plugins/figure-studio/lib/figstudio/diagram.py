@@ -187,8 +187,52 @@ class Diagram:
             else:
                 self._draw_node(ax, it)
         fig._figstudio = {"preset": self.preset, "venue": self.venue, "span": self.span}
+        fig._figstudio_diagram = self._pptx_meta
         self.fig, self.ax = fig, ax
         return fig, ax
+
+    def _arrow_name(self, a):
+        same = [i for i in self.items if i["kind"] == "arrow" and (i["src"], i["dst"]) == (a["src"], a["dst"])]
+        k = next(j for j, i in enumerate(same) if i is a)
+        return f"arrow {a['src']}->{a['dst']}" + (f" ({k + 1})" if k else "")
+
+    def _pptx_meta(self, width_pt, height_pt):
+        """Node boxes and arrow routes in points, for the PowerPoint export (pptx_diagram)."""
+        (x0, x1), (y0, y1) = self.ax.get_xlim(), self.ax.get_ylim()
+
+        def pt(q):
+            return (q[0] - x0) / (x1 - x0) * width_pt, (q[1] - y0) / (y1 - y0) * height_pt
+        nodes = {}
+        for k, n in self.nodes.items():
+            if n["kind"] != "label":
+                nodes[k] = dict(kind=n["kind"], box=pt((n["x"] - n["w"] / 2, n["y"] - n["h"] / 2))
+                                + pt((n["x"] + n["w"] / 2, n["y"] + n["h"] / 2)))
+        arrows = {}
+        for a in self.items:
+            if a["kind"] == "arrow":
+                pts, sides = self._route(a)
+                arrows[self._arrow_name(a)] = dict(
+                    src=a["src"], dst=a["dst"], sides=sides, both=a["both"],
+                    pts=None if a["style"] == "curve" else [pt(q) for q in pts])  # arcs have no connector equivalent
+        return {"nodes": nodes, "arrows": arrows}
+
+    def _route(self, a):
+        """Corner points of an arrow and its two attachment sides."""
+        src, dst = self.nodes[a["src"]], self.nodes[a["dst"]]
+        s1, s2 = a["sides"] or self._sides(src, dst)
+        p1, p2 = self._anchor(src, s1), self._anchor(dst, s2)
+        if a["style"] != "elbow":
+            return [p1, p2], (s1, s2)
+        route = self._loop_route(a)
+        if route is None and s1 in ("r", "l") and s2 in ("r", "l"):
+            mx = (p1[0] + p2[0]) / 2
+            route = [p1, (mx, p1[1]), (mx, p2[1]), p2]
+        elif route is None and s1 in ("t", "b") and s2 in ("t", "b"):
+            my = (p1[1] + p2[1]) / 2
+            route = [p1, (p1[0], my), (p2[0], my), p2]
+        elif route is None:
+            route = [p1, (p2[0], p1[1]), p2] if s1 in ("r", "l") else [p1, (p1[0], p2[1]), p2]
+        return route, (s1, s2)
 
     def _draw_node(self, ax, n):
         x, y, w, h, k = n["x"], n["y"], n["w"], n["h"], n["kind"]
@@ -212,7 +256,7 @@ class Diagram:
             path = _cylinder(x, y, w, h, e)
             ax.add_patch(PathPatch(path, **kw))
             top = _ellipse_path(x, y + h / 2 - e, w / 2, e)
-            ax.add_patch(PathPatch(top, facecolor=C.to_hex(C.tint(n["acc"], 0.7)), edgecolor=n["edge"], lw=lw,
+            ax.add_patch(PathPatch(top, facecolor=C.to_hex(C.shade(n["fill"], 0.2)), edgecolor=n["edge"], lw=lw,
                                    zorder=z + 0.001, gid=f"{n['key']}::top"))
         elif k == "io":
             s = 0.18 * w
@@ -241,32 +285,21 @@ class Diagram:
                     zorder=z + 0.005, gid=f"{n['key']}::text")
 
     def _draw_arrow(self, ax, a):
-        src, dst = self.nodes[a["src"]], self.nodes[a["dst"]]
-        s1, s2 = a["sides"] or self._sides(src, dst)
-        p1, p2 = self._anchor(src, s1), self._anchor(dst, s2)
+        verts, _ = self._route(a)
+        p1, p2 = verts[0], verts[-1]
+        name = self._arrow_name(a)
         lw = a["lw"] or max(0.6, rcParams["axes.linewidth"] * 1.4)
         if a["style"] == "elbow":
-            route = self._loop_route(a)
-            if route:
-                verts = route
-            elif s1 in ("r", "l") and s2 in ("r", "l"):
-                mx = (p1[0] + p2[0]) / 2
-                verts = [p1, (mx, p1[1]), (mx, p2[1]), p2]
-            elif s1 in ("t", "b") and s2 in ("t", "b"):
-                my = (p1[1] + p2[1]) / 2
-                verts = [p1, (p1[0], my), (p2[0], my), p2]
-            else:
-                verts = [p1, (p2[0], p1[1]), p2] if s1 in ("r", "l") else [p1, (p1[0], p2[1]), p2]
             path = Path(verts)
             arr = FancyArrowPatch(path=path, arrowstyle="<|-|>" if a["both"] else "-|>", mutation_scale=lw * 6,
                                   color=a["color"], lw=lw, ls="--" if a["dashed"] else "-", zorder=a["z"],
-                                  shrinkA=0, shrinkB=0, joinstyle="miter", gid=f"arrow {a['src']}->{a['dst']}")
+                                  shrinkA=0, shrinkB=0, joinstyle="miter", gid=name)
             mid = verts[len(verts) // 2] if len(verts) % 2 else np.mean(verts[len(verts) // 2 - 1:len(verts) // 2 + 1], axis=0)
         else:
             cs = f"arc3,rad={a['bend'] if a['style'] == 'curve' else 0}"
             arr = FancyArrowPatch(p1, p2, arrowstyle="<|-|>" if a["both"] else "-|>", mutation_scale=lw * 6,
                                   color=a["color"], lw=lw, ls="--" if a["dashed"] else "-", connectionstyle=cs,
-                                  zorder=a["z"], shrinkA=0, shrinkB=0, gid=f"arrow {a['src']}->{a['dst']}")
+                                  zorder=a["z"], shrinkA=0, shrinkB=0, gid=name)
             t = a["text_pos"]
             mid = (p1[0] * (1 - t) + p2[0] * t, p1[1] * (1 - t) + p2[1] * t)
             if a["style"] == "curve":  # label at the apex of the arc (matplotlib arc3 geometry)
@@ -284,7 +317,7 @@ class Diagram:
                         textcoords="offset points", ha="center" if horiz else "left", va=va,
                         fontsize=self.fs - 1, color="#333333", style="italic", zorder=a["z"] + 0.01,
                         bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.9),
-                        gid=f"arrow {a['src']}->{a['dst']}::label")
+                        gid=f"{name} label::text")
 
     def _draw_group(self, ax, g):
         ns = [self.nodes[k] for k in g["keys"]]

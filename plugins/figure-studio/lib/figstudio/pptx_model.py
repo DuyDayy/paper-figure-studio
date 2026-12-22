@@ -139,7 +139,7 @@ def _line(spPr, style, theme, is_line_shape=False):
         if c:
             color = c
             width = {"1": 6350, "2": 12700, "3": 19050}.get(ref.get("idx"), 12700)
-    dash, head, tail, cap = None, None, None, "flat"
+    dash, head, tail, cap, small = None, None, None, "flat", False
     if ln is not None:
         if ln.get("w"):
             width = int(ln.get("w"))
@@ -159,9 +159,9 @@ def _line(spPr, style, theme, is_line_shape=False):
             elif tag == "custDash":
                 dash = ("cust", tuple((int(d.get("d")), int(d.get("sp"))) for d in f.findall("a:ds", NS)))
             elif tag == "headEnd" and f.get("type", "none") != "none":
-                head = f.get("type")
+                head, small = f.get("type"), f.get("len") == "sm"
             elif tag == "tailEnd" and f.get("type", "none") != "none":
-                tail = f.get("type")
+                tail, small = f.get("type"), f.get("len") == "sm"
     if color is None:
         if is_line_shape:
             color = ((0, 0, 0), 1.0)
@@ -169,7 +169,10 @@ def _line(spPr, style, theme, is_line_shape=False):
             return None
     if width is None:
         width = 9525
-    return {"rgb": color[0], "a": color[1], "w": width / EMU_PT, "dash": dash, "head": head, "tail": tail, "cap": cap}
+    out = {"rgb": color[0], "a": color[1], "w": width / EMU_PT, "dash": dash, "head": head, "tail": tail, "cap": cap}
+    if small:
+        out["small_head"] = True
+    return out
 
 
 class Affine:
@@ -232,6 +235,10 @@ def _box_affine(x):
     return m
 
 
+# path fill modes: amount towards black (negative) or white (positive)
+SHADES = {"darken": -0.4, "darkenLess": -0.2, "lighten": 0.4, "lightenLess": 0.2}
+
+
 def _cust_paths(geom):
     """custGeom -> list of (subpaths, w, h, fill, stroke); subpath = list of (op, pts)."""
     out = []
@@ -245,7 +252,10 @@ def _cust_paths(geom):
                 cmds.append((tag, pts))
             elif tag == "close":
                 cmds.append(("close", []))
-        out.append(dict(cmds=cmds, w=w, h=h, fill=p.get("fill", "norm") != "none", stroke=p.get("stroke", "1") != "0"))
+        d = dict(cmds=cmds, w=w, h=h, fill=p.get("fill", "norm") != "none", stroke=p.get("stroke", "1") != "0")
+        if p.get("fill") in SHADES:
+            d["shade"] = p.get("fill")
+        out.append(d)
     return out
 
 
@@ -400,7 +410,7 @@ def walk(slide):
                 txt = _text(el.find("p:txBody", NS), theme, font_color, x)
                 if txt:
                     yield dict(kind="text", name=name, group=path, box=box.m.tolist(), w=x["cx"], h=x["cy"],
-                               angle=(M @ _box_affine(x)).angle() if (x["rot"] or True) else 0, **txt)
+                               angle=box.angle(), **txt)
             elif tag == "pic":
                 x = _xfrm(el.find("p:spPr/a:xfrm", NS))
                 blip = el.find(".//a:blip", NS)
