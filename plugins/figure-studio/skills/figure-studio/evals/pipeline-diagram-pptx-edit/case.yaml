@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pipeline-diagram-pptx-edit
+expected_outcome: |
+  A diagram containing all the components and the feedback loop from verifier to reader, exported as PDF and PPTX; after the edit to the slide, the PDF is regenerated from the slide and shows the new label.

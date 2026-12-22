@@ -1,0 +1,12 @@
+{
+  "name": "paper-figure-studio",
+  "owner": { "name": "DuyDayy" },
+  "description": "Publication figures for any field, with an editable PowerPoint round trip.",
+  "plugins": [
+    {
+      "name": "figure-studio",
+      "source": "./plugins/figure-studio",
+      "description": "Draw publication-quality charts, diagrams and tables for any paper, poster or talk; venue sizes, style presets, palettes scored for colour vision, QA gate, pgfplots export, and editable PowerPoint copies that sync back to PDF/SVG/PNG."
+    }
+  ]
+}

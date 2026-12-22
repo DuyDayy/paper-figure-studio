@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: nature-multi-panel
+expected_outcome: |
+  A 183 mm wide two-panel figure with lower-case bold panel letters, Kaplan-Meier step curves with censoring marks, and a plot of all 24 individual patients, readable at print size.
+context:
+  scaffold_script: place-files.sh

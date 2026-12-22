@@ -1,0 +1,117 @@
+# Paper Figure Studio
+
+A [Claude Code](https://claude.com/claude-code) plugin that draws publication-quality figures
+for papers in any field, checks them, and gives you a PowerPoint copy you can edit by hand
+and sync back into the PDF.
+
+![Gallery](docs/gallery/overview.png)
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add DuyDayy/paper-figure-studio
+/plugin install figure-studio@paper-figure-studio
+```
+
+You also need [`uv`](https://docs.astral.sh/uv/) (it fetches the Python packages on first
+use), or Python 3.10+ with `matplotlib numpy python-pptx pillow lxml`. Optional: LaTeX for
+pgfplots output, LibreOffice for redrawing edited slides.
+
+Then ask in plain words, in any language:
+
+> Plot these results for our NeurIPS paper. Our method should stand out.
+
+> Draw the pipeline figure for Section 3 and give me a PowerPoint version.
+
+> I moved some labels in fig2.pptx. Update the PDF.
+
+## What it does
+
+- **Picks a chart for the message.** A chooser maps "what should the reader see?" and the
+  shape of the data to a chart type, with field conventions (forest plots, volcano plots,
+  survival curves, Pareto fronts, image grids and so on).
+- **Draws at the final size.** Column widths for Nature, Science, Cell, IEEE, ACM, NeurIPS,
+  ICML, ACL, CVPR, LNCS and others, plus slides and A0 posters. 14 style presets set fonts,
+  strokes, grid and palette.
+- **Checks the result.** Every save runs a QA pass: font size at print size, overlapping or
+  clipped text, width against the venue, colour separation under three kinds of colour
+  blindness and in grayscale, text contrast, rainbow colour maps, and more.
+- **Exports** PDF, SVG, PNG (600 dpi) and PPTX. On request also pgfplots/TikZ, PGF, and
+  booktabs tables with an editable PowerPoint table.
+
+## Editing in PowerPoint
+
+The slide has the exact size of the figure. Bars, boxes, points, lines and text are native,
+named shapes in groups (`Panel a`, `x-axis`, `Line: Ours`, `Legend`), so you can restyle them
+one by one as you would in Illustrator or Figma.
+
+```bash
+figstudio status fig2.pptx   # was it edited, and which shapes changed?
+figstudio sync   fig2.pptx   # bring pdf/png/svg up to date
+```
+
+- Slide not edited: the original PDF, PNG and SVG stay byte for byte the same.
+- Slide edited: the files are redrawn from the slide and the old ones go to
+  `.figstudio-history/`.
+- Running the plotting script again never overwrites a hand-edited slide. It writes
+  `fig2.new.*` next to it.
+
+`figstudio` is available inside Claude Code while the plugin is enabled. Elsewhere, call
+`plugins/figure-studio/bin/figstudio` from a clone of this repository.
+
+## Using the library directly
+
+```python
+import figstudio as fs
+from figstudio import recipes as R
+
+fig, ax = fs.figure(preset="neurips", span="single", aspect=0.6)
+R.lines(ax, steps, {"Ours": ours, "PPO": ppo}, err={"Ours": ours_sd, "PPO": ppo_sd},
+        highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate")
+fs.save(fig, "figures/fig2")
+```
+
+Run it with `figstudio run script.py`. [`examples/gallery.py`](plugins/figure-studio/examples/gallery.py)
+has a working example of most recipes. All data in the gallery are made up.
+
+## Where the style rules come from
+
+[`corpus/`](corpus/) holds a small study of 201 highly cited open-access papers from 2023 to
+2025 (1,014 figures; 144 of them were also reviewed one by one by AI models). It covers figure types,
+panel layout, aspect ratios and colour use by field, and it is where the `learned:*`
+palettes come from. The repository stores statistics and links only, no images and no
+captions. The [findings](corpus/findings.md) are descriptive: citation counts say a paper is
+well known, not that its figures are good, and medicine (17 papers) and the social sciences
+(5) are thinly covered. Established guidance (Okabe-Ito, Paul Tol, ColorBrewer, viridis)
+takes precedence where the two disagree.
+
+## Limits
+
+- Exported slides were checked in LibreOffice 26.8 on macOS. **They have not been opened in
+  Microsoft PowerPoint, Keynote or Google Slides yet**; please open an issue if something
+  looks wrong there.
+- The macOS Finder preview (Quick Look) omits some grouped curves and does not rotate text.
+  The file itself is complete.
+- The built-in renderer used by `sync` when LibreOffice is absent supports the shapes this
+  plugin writes and common hand-added ones, not shadows, 3-D or SmartArt.
+- Not every palette is safe for colour-blind readers at full length. `figstudio palettes`
+  prints the scores, and QA warns about the colours a figure really uses.
+- Developed on macOS. The launcher is a bash script; on Windows it needs WSL or Git Bash,
+  which has not been tested.
+
+## Development
+
+```bash
+plugins/figure-studio/bin/figstudio run plugins/figure-studio/tests/run_tests.py
+plugins/figure-studio/bin/figstudio run plugins/figure-studio/examples/gallery.py out/
+```
+
+Skill test cases are in `plugins/figure-studio/skills/figure-studio/evals/` and can be run with
+`claude plugin eval` (their input data are synthetic). The design is described in
+[SPEC.md](SPEC.md).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# figstudio launcher: runs the figstudio CLI or a figure script with its dependencies.
+#   figstudio run make_fig.py [args]   run a script that imports figstudio
+#   figstudio sync figures/fig2.pptx   pull manual PowerPoint edits back into pdf/png/svg
+#   figstudio help                     list all commands
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LIB="$ROOT/lib"
+DEPS=(matplotlib numpy python-pptx pillow lxml)
+export PYTHONPATH="$LIB${PYTHONPATH:+:$PYTHONPATH}"
+export MPLBACKEND="${MPLBACKEND:-Agg}"
+
+run_py() {
+  if command -v uv >/dev/null 2>&1; then
+    WITH=()
+    for d in "${DEPS[@]}"; do WITH+=(--with "$d"); done
+    exec uv run --quiet --no-project --python ">=3.10,<3.14" "${WITH[@]}" python "$@"
+  fi
+  for py in python3.13 python3.12 python3.11 python3.10 python3; do
+    if command -v "$py" >/dev/null 2>&1 && "$py" -c "import matplotlib, pptx, PIL, lxml, numpy" 2>/dev/null; then
+      exec "$py" "$@"
+    fi
+  done
+  echo "figstudio: needs uv (https://docs.astral.sh/uv/) or a Python 3.10+ with: pip install ${DEPS[*]}" >&2
+  exit 2
+}
+
+case "${1:-help}" in
+  run|python) shift; run_py "$@" ;;
+  *) run_py -m figstudio.cli "$@" ;;
+esac

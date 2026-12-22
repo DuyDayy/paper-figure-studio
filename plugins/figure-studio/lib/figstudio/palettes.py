@@ -1,0 +1,91 @@
+"""Named palettes.
+
+Categorical palettes are for unordered groups, sequential for magnitude, diverging for
+signed deviation from a meaningful midpoint, and `highlight` for one focus series against
+context. Corpus-learned palettes (from ~200 recent papers) are loaded from
+`palettes_learned.json` when present; see corpus/findings.md for how they were derived.
+"""
+import json
+import os
+
+CATEGORICAL = {
+    # Okabe & Ito (2008), designed for colour-vision deficiency.
+    "okabe-ito": ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#F0E442", "#000000"],
+    # Paul Tol's qualitative schemes (personal.sron.nl/~pault).
+    "tol-bright": ["#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE", "#AA3377", "#BBBBBB"],
+    "tol-muted": ["#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499"],
+    "tol-vibrant": ["#0077BB", "#33BBEE", "#009988", "#EE7733", "#CC3311", "#EE3377", "#BBBBBB"],
+    "tol-high-contrast": ["#004488", "#DDAA33", "#BB5566"],
+    # ColorBrewer (Brewer, Harrower), qualitative.
+    "brewer-set2": ["#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"],
+    "brewer-dark2": ["#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#666666"],
+    "brewer-paired": ["#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#E31A1C", "#FDBF6F", "#FF7F00"],
+    # Tableau 10 (the matplotlib default cycle).
+    "tableau10": ["#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC948", "#B07AA1", "#FF9DA7", "#9C755F", "#BAB0AC"],
+    # Restrained journal-like set: dark blue, vermilion, teal, ochre, grey.
+    "journal": ["#1F4E79", "#C0392B", "#16A085", "#D4A017", "#7F8C8D", "#6C3483"],
+    # Pastel fills for diagram boxes (pair with dark text).
+    "diagram-pastel": ["#DCE9F5", "#FCE5CD", "#D9EAD3", "#EAD1DC", "#FFF2CC", "#E1D5E7", "#F4CCCC", "#D0E0E3"],
+}
+
+SEQUENTIAL = ["viridis", "cividis", "magma", "Blues", "Greens", "Purples", "YlGnBu", "rocket"]
+DIVERGING = ["RdBu_r", "PuOr", "BrBG", "coolwarm", "PRGn"]
+
+HIGHLIGHT = {"focus": "#D55E00", "context": "#B0B0B0", "context-dark": "#707070", "reference": "#333333"}
+
+
+def _learned():
+    p = os.path.join(os.path.dirname(__file__), "palettes_learned.json")
+    if os.path.exists(p):
+        with open(p) as f:
+            return json.load(f)
+    return {}
+
+
+def get(name="okabe-ito", n=None):
+    """Return a list of hex colours. Learned palettes are named 'learned:<name>'."""
+    pal = CATEGORICAL.get(name)
+    if pal is None and name.startswith("learned:"):
+        pal = _learned().get(name.split(":", 1)[1], {}).get("colors")
+    if pal is None:
+        raise KeyError(f"unknown palette {name!r}; choose from {sorted(names())}")
+    if n is None:
+        return list(pal)
+    if n > len(pal):
+        raise ValueError(f"palette {name!r} has {len(pal)} colours, {n} requested; use small multiples or a sequential map")
+    return list(pal[:n])
+
+
+def names():
+    return list(CATEGORICAL) + [f"learned:{k}" for k in _learned()]
+
+
+def highlight(n_context, focus_index=0, focus=HIGHLIGHT["focus"], context=HIGHLIGHT["context"]):
+    """One focus colour among grey context series."""
+    cs = [context] * (n_context + 1)
+    cs[focus_index] = focus
+    return cs
+
+
+HUE_FAMILIES = {"blue": "Blues", "orange": "Oranges", "green": "Greens", "purple": "Purples", "red": "Reds",
+                "gray": "Greys"}
+
+
+def hue_families(groups, families=None, light=0.35, dark=0.85):
+    """Many categories in a few super-groups: one hue family per group, lightness within it.
+
+    groups: {"Cardiovascular": ["Stroke", "IHD"], "Cancer": ["Lung", "Breast", "Colon"]}
+    Returns {category: hex}, in group order. Common in medicine and epidemiology for 10-25
+    causes, where a flat palette would need more colours than readers can match.
+    """
+    import matplotlib
+    from matplotlib.colors import to_hex
+    fams = families or list(HUE_FAMILIES)
+    out = {}
+    for gi, (g, cats) in enumerate(groups.items()):
+        cmap = matplotlib.colormaps[HUE_FAMILIES[fams[gi % len(fams)]]]
+        n = len(cats)
+        for k, c in enumerate(cats):
+            t = dark if n == 1 else dark - (dark - light) * k / (n - 1)
+            out[c] = to_hex(cmap(t))
+    return out

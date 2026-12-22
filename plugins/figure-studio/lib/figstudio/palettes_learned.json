@@ -1,0 +1,122 @@
+{
+  "ml": {
+    "colors": [
+      "#e9986b",
+      "#45b6ef",
+      "#8e4e2b",
+      "#0265a2",
+      "#415fec"
+    ],
+    "family": "ML/AI",
+    "n_figures": 273,
+    "min_de": {
+      "normal": 13.1,
+      "deutan": 8.9,
+      "protan": 10.0,
+      "tritan": 9.0
+    }
+  },
+  "cs-systems": {
+    "colors": [
+      "#d3a265",
+      "#5fb2f2",
+      "#875924",
+      "#4d64a6",
+      "#cd4e4e",
+      "#776ef5"
+    ],
+    "family": "CS systems & SE",
+    "n_figures": 295,
+    "min_de": {
+      "normal": 13.9,
+      "deutan": 11.2,
+      "protan": 10.2,
+      "tritan": 12.6
+    }
+  },
+  "physical": {
+    "colors": [
+      "#6d69b3",
+      "#00b5d9",
+      "#87ba45",
+      "#4e2ade",
+      "#933d40"
+    ],
+    "family": "Physical & math sciences",
+    "n_figures": 200,
+    "min_de": {
+      "normal": 17.7,
+      "deutan": 12.3,
+      "protan": 10.0,
+      "tritan": 12.1
+    }
+  },
+  "life-science": {
+    "colors": [
+      "#e69476",
+      "#b55137",
+      "#00bbd8",
+      "#5877bb",
+      "#734091",
+      "#d3a437"
+    ],
+    "family": "Life sciences",
+    "n_figures": 131,
+    "min_de": {
+      "normal": 20.5,
+      "deutan": 9.2,
+      "protan": 13.4,
+      "tritan": 6.0
+    }
+  },
+  "medicine": {
+    "colors": [
+      "#5a5b9d",
+      "#00b9de",
+      "#df9f40",
+      "#eb957c",
+      "#bc3b37"
+    ],
+    "family": "Medicine & health",
+    "n_figures": 92,
+    "min_de": {
+      "normal": 19.9,
+      "deutan": 9.3,
+      "protan": 13.0,
+      "tritan": 3.6
+    }
+  },
+  "social": {
+    "colors": [
+      "#6c5ca1",
+      "#73bc6b",
+      "#1fa8dd",
+      "#288ac7"
+    ],
+    "family": "Economics & social",
+    "n_figures": 23,
+    "min_de": {
+      "normal": 10.4,
+      "deutan": 8.7,
+      "protan": 8.7,
+      "tritan": 8.8
+    }
+  },
+  "corpus": {
+    "colors": [
+      "#5b93d6",
+      "#c16e5b",
+      "#caa757",
+      "#59ad7e",
+      "#624fc5"
+    ],
+    "family": "All",
+    "n_figures": 1014,
+    "min_de": {
+      "normal": 24.6,
+      "deutan": 8.8,
+      "protan": 9.9,
+      "tritan": 8.3
+    }
+  }
+}

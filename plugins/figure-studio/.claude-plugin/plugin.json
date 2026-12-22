@@ -1,0 +1,23 @@
+{
+  "name": "figure-studio",
+  "version": "0.1.0",
+  "description": "Publication-quality figures for any field: chart chooser, venue sizes, style presets, palettes scored for colour vision, conventions learned from ~200 recent papers, diagrams, booktabs tables, pgfplots export, QA gate, and editable PowerPoint copies that sync back to PDF/SVG/PNG.",
+  "author": {
+    "name": "DuyDayy"
+  },
+  "homepage": "https://github.com/DuyDayy/paper-figure-studio",
+  "repository": "https://github.com/DuyDayy/paper-figure-studio",
+  "license": "MIT",
+  "keywords": [
+    "figures",
+    "matplotlib",
+    "scientific-writing",
+    "powerpoint",
+    "pptx",
+    "latex",
+    "pgfplots",
+    "visualization",
+    "accessibility"
+  ],
+  "icon": "./assets/icon.png"
+}

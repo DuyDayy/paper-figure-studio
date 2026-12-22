@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: conference-grouped-bars
+expected_outcome: |
+  A chart at the NeurIPS text width that shows all nine means with error bars and makes the proposed method stand out, saved as a vector PDF and an editable PPTX, with the meaning of the error bars stated.
