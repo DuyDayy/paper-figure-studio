@@ -45,6 +45,8 @@ guidelines before submission.
 | `seaborn-paper` | grey panel, white grid | exploratory or internal reports |
 | `slide`, `dark-slide` | 18 pt sans, thick lines | talks |
 | `poster` | 28 pt sans, very thick lines | posters |
+| `anchor` (on request) | Arial/Helvetica 8 pt, open axes, 0.9 pt axes, 1.6 pt lines, no grid, navy for ours and soft hues for the rest | when the user asks for this look; set `venue=` for the width |
+| `anchor-journal` (on request) | the same at 7 pt with thinner strokes | the same look in journals that cap type at 7 pt |
 
 Fonts: figures should match the paper's body font family or use a clean sans (journals
 ask for Arial/Helvetica). Text is saved as real text (PDF Type 42, SVG text) so it stays

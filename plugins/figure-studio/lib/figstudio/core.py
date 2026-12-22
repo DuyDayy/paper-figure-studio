@@ -70,6 +70,25 @@ def panel_labels(fig, axes=None, style=None, start=0, loc="outside", size=None):
     return axes
 
 
+def legend_row(fig, axes=None, loc="bottom", ncols=None, order=None, **kw):
+    """One legend for all panels, in a row below (or above) them, instead of one per panel.
+
+    order: names in the wanted order (default: as drawn). Returns the legend.
+    """
+    axes = fig.get_axes() if axes is None else list(axes.values() if isinstance(axes, dict) else np.ravel(axes))
+    found = {}
+    for ax in axes:
+        for h, n in zip(*ax.get_legend_handles_labels()):
+            found.setdefault(n, h)
+        if ax.get_legend():
+            ax.get_legend().remove()
+    # matplotlib lists lines before bars; readers want the bars first and reference lines last
+    drawn = sorted(found, key=lambda n: type(found[n]).__name__ != "BarContainer")
+    names = [n for n in (order or drawn) if n in found]
+    return fig.legend([found[n] for n in names], names, frameon=False, ncols=ncols or min(len(names), 7),
+                      loc=f"outside {'lower' if loc == 'bottom' else 'upper'} center", **kw)
+
+
 def direct_labels(ax, lines=None, fmt=None, pad_pt=3, min_gap_pt=None, side="right"):
     """Label each line at its end instead of a legend (reader's eye stays on the data)."""
     lines = lines or [ln for ln in ax.get_lines() if not str(ln.get_label()).startswith("_")]

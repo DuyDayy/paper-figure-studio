@@ -45,8 +45,17 @@ SERIF = ["Times New Roman", "Nimbus Roman", "TeX Gyre Termes", "Liberation Serif
 SANS = ["Arial", "Liberation Sans", "Nimbus Sans", "Helvetica", "DejaVu Sans"]
 LIBERTINE = ["Linux Libertine O", "Libertinus Serif", "Linux Libertine", *SERIF]
 
+DEFAULT = "nature"  # used when no preset is named
+
 # Each preset: font family + sizes (pt) + strokes + decoration + default palette.
+# focus: colour of the highlighted series; the others then take the palette's soft colours, not grey.
 PRESETS = {
+    "anchor": dict(family=SANS, base=8, small=7, title=8.5, lw=1.6, axlw=0.9, ms=4.5, spines="left-bottom",
+                   grid=False, legend_frame=False, palette="anchor", panel_style="nature", venue="neurips",
+                   focus="#0F4D92", title_loc="center", title_weight="normal", node_edge="#222222"),
+    "anchor-journal": dict(family=SANS, base=7, small=6, title=7, lw=1.2, axlw=0.7, ms=3.5, spines="left-bottom",
+                           grid=False, legend_frame=False, palette="anchor", panel_style="nature", venue="nature",
+                           focus="#0F4D92", title_loc="center", title_weight="normal", node_edge="#222222"),
     "nature": dict(family=SANS, base=7, small=6, title=7, lw=0.75, axlw=0.5, ms=3, spines="left-bottom",
                    grid=False, legend_frame=False, palette="journal-safe", panel_style="nature", venue="nature"),
     "science": dict(family=SANS, base=7, small=6, title=7, lw=0.75, axlw=0.5, ms=3, spines="left-bottom",
@@ -92,7 +101,7 @@ def width(venue="nature", span="single"):
     return wide * float(span)
 
 
-def rc(preset="nature"):
+def rc(preset=DEFAULT):
     p = PRESETS[preset]
     dark = p.get("dark", False)
     fg, bg = ("#EEEEEE", "#1E1E1E") if dark else ("#222222", "white")
@@ -118,7 +127,8 @@ def rc(preset="nature"):
         "grid.linewidth": max(0.4, p["axlw"] * 0.7), "grid.color": "#FFFFFF" if p["grid"] == "dense" else ("#444444" if dark else "#E3E3E3"),
         "axes.axisbelow": True, "axes.facecolor": face, "figure.facecolor": bg, "savefig.facecolor": bg,
         "axes.edgecolor": fg, "axes.labelcolor": fg, "text.color": fg, "xtick.color": fg, "ytick.color": fg,
-        "axes.titleweight": "bold" if p["title"] > p["base"] else "normal", "axes.titlelocation": "left",
+        "axes.titleweight": p.get("title_weight") or ("bold" if p["title"] > p["base"] else "normal"),
+        "axes.titlelocation": p.get("title_loc", "left"),
         "legend.frameon": p["legend_frame"], "legend.framealpha": 0.9, "legend.edgecolor": "#CCCCCC",
         "legend.borderaxespad": 0.3, "legend.handlelength": 1.6, "legend.columnspacing": 1.0,
         "axes.prop_cycle": mpl.cycler(color=pal),
@@ -132,7 +142,7 @@ def rc(preset="nature"):
 
 
 @contextmanager
-def use(preset="nature"):
+def use(preset=DEFAULT):
     """`with figstudio.use("nature"): fig, ax = figstudio.figure(...)`"""
     prev = getattr(mpl, "_figstudio_preset", None)
     with mpl.rc_context(rc(preset)):
@@ -144,10 +154,10 @@ def use(preset="nature"):
 
 
 def current_preset():
-    return getattr(mpl, "_figstudio_preset", "nature")
+    return getattr(mpl, "_figstudio_preset", None) or DEFAULT
 
 
-def apply(preset="nature"):
+def apply(preset=DEFAULT):
     """Apply a preset globally (for scripts); prefer `use()` in libraries."""
     mpl.rcParams.update(rc(preset))
     mpl._figstudio_preset = preset

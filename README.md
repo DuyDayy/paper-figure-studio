@@ -35,8 +35,12 @@ Then ask in plain words, in any language:
   shape of the data to a chart type, with field conventions (forest plots, volcano plots,
   survival curves, Pareto fronts, image grids and so on).
 - **Draws at the final size.** Column widths for Nature, Science, Cell, IEEE, ACM, NeurIPS,
-  ICML, ACL, CVPR, LNCS and others, plus slides and A0 posters. 14 style presets set fonts,
-  strokes, grid and palette.
+  ICML, ACL, CVPR, LNCS and others, plus slides and A0 posters. 16 style presets set fonts,
+  strokes, grid and palette. Ask for `anchor` to get navy for your method and soft hues for
+  the rest.
+- **Draws method figures.** Stages, encoders, token strips, repeated blocks, frozen and trained
+  marks and a key. `figstudio refs` finds published method figures to look at first; the
+  search runs on your machine, so your unpublished idea is not sent anywhere.
 - **Checks the result.** Every save runs a QA pass: font size at print size, overlapping or
   clipped text, width against the venue, colour separation under three kinds of colour
   blindness and in grayscale, text contrast, rainbow colour maps, and more.
@@ -93,6 +97,18 @@ captions. The [findings](corpus/findings.md) are descriptive: citation counts sa
 well known, not that its figures are good, and medicine (17 papers) and the social sciences
 (5) are thinly covered. Established guidance (Okabe-Ito, Paul Tol, ColorBrewer, viridis)
 takes precedence where the two disagree.
+
+The optional `anchor` look is modelled on
+[figures4papers](https://github.com/ChenLiu-1996/figures4papers) by Chen Liu (scripts and figures
+under CC BY-NC 4.0). This repository contains none of its code, images or data, only
+[measurements and notes](corpus/figures4papers/findings.md); the plotting code and the final
+colours are our own.
+
+`figstudio refs` uses the index of the
+[Top-Conf Paper Figure Gallery](https://github.com/qwdwqfwq/topconf-paper-figure-gallery) (code
+under MIT; the figures belong to the authors and publishers of the papers). The index and the
+images you ask for are downloaded from there and are not part of this repository. Our
+[measurements of 600 of those figures](corpus/figure1-gallery/findings.md) guided the diagram engine.
 
 ## Limits
 

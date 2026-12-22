@@ -22,6 +22,77 @@ def done(fig, name, **kw):
     print(f"{name:22s}", fs.qa.summarize(fs.qa.check(fig, **{k: fig._figstudio.get(k) for k in ("venue", "preset")})).splitlines()[0])
 
 
+# 0. the optional `anchor` look: metric panels, ablation ramp, highlighted curve
+cols = fs.palettes.roles("Ours", ["Ours w/o both", "Ours w/o memory"], ["BM25", "DPR", "ColBERT"])
+names = list(cols)
+fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=4, aspect=0.27)
+R.metric_panels(axs, names, {"Recall@10": [.52, .61, .66, .64, .71, .78], "nDCG@10": [.41, .50, .55, .53, .60, .66],
+                             "MRR": [.38, .47, .52, .49, .57, .63], "Latency (s)": [.12, .35, .81, .40, .44, .47]},
+                err={k: [.02, .03, .02, .03, .02, .02] for k in ("Recall@10", "nDCG@10", "MRR")},
+                better={"Latency (s)": "min"}, colors=cols, refs={"Oracle": {"Recall@10": .84, "nDCG@10": .73, "MRR": .70}})
+fs.legend_row(fig)
+done(fig, "metrics_anchor")
+
+fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=2, aspect=0.36)
+x = np.arange(0, 9)
+R.lines(axs[0], x, {"SFT": 40 + 9 * np.log1p(x), "DPO": 40 + 13 * np.log1p(x), "Ours": 40 + 19 * np.log1p(x)},
+        highlight="Ours", xlabel="Training steps (k)", ylabel="Win rate (%)")
+R.bars(axs[1], ["Math", "Code", "Chat"], {"SFT": [41, 38, 60], "DPO": [48, 45, 66], "Ours": [57, 55, 71]},
+       highlight="Ours", ylabel="Win rate (%)", annotate=True, fmt="{:.0f}")
+fs.panel_labels(fig, axs)
+done(fig, "curves_anchor")
+
+d = fs.Diagram(preset="anchor", venue="icml", span="wide")
+d.box("s", (0, 1), "Sequence", color="green")
+d.box("g", (0, 0), "Structure", color="blue")
+d.box("p", (0, -1), "Properties", color="yellow")
+d.box("es", (2.4, 1), "Seq. encoder", kind="model", color="green")
+d.box("eg", (2.4, 0), "Graph encoder", kind="model", color="blue")
+d.box("ep", (2.4, -1), "MLP", kind="model", color="yellow")
+d.box("f", (5.0, 0), "Attention\nfusion", kind="model", color="purple")
+d.box("y", (7.4, 0), "Prediction", kind="io", color="gray")
+for a, b in (("s", "es"), ("g", "eg"), ("p", "ep"), ("eg", "f"), ("f", "y")):
+    d.arrow(a, b)
+d.arrow("es", "f", style="elbow", sides=("r", "t"))
+d.arrow("ep", "f", style="elbow", sides=("r", "b"))
+d.draw()
+done(d.fig, "diagram_anchor")
+
+rng2 = np.random.default_rng(3)
+fig, axs = fs.figure(preset="anchor-journal", venue="nature", span="wide", ncols=3, aspect=0.3)
+R.bar_points(axs[0], {"Vehicle": rng2.normal(1, .2, 8), "Drug A": rng2.normal(1.6, .3, 8), "Drug B": rng2.normal(1.2, .25, 8)},
+             comparisons=[(0, 1, "P = 0.002")], ylabel="Fold change")
+R.heatmap(axs[1], rng2.uniform(0, 1, (4, 5)), row_labels=list("ABCD"), col_labels=["d1", "d2", "d3", "d4", "d5"], cmap="Blues",
+          annotate=True)
+R.scatter(axs[2], rng2.normal(size=80), rng2.normal(size=80), xlabel="Predicted", ylabel="Measured")
+fs.panel_labels(fig, axs)
+done(fig, "bio_anchor")
+
+# method figure with stages, token strips, frozen/trained marks and a key
+fs.apply("icml")
+d = fs.Diagram(venue="icml", span="wide")
+d.box("img", (0, 0.75), "Image", kind="io", color="gray", w=1.3)
+d.tokens("txt", (0, -0.75), ["a", "red", "...", "car"], color="gray", size=0.36)
+d.box("ve", (2.0, 0.75), "Image\nenc.", kind="encoder", color="blue", mark="frozen", w=1.2, h=1)
+d.box("te", (2.0, -0.75), "Text\nenc.", kind="encoder", color="green", mark="frozen", w=1.2, h=1)
+d.tokens("z", (4.55, 0), ["v", "v", "v", "t", "t"], color=["blue"] * 3 + ["green"] * 2, size=0.36)
+d.box("ad", (4.55, 1.05), "Adapter", color="orange", mark="trained", h=0.7)
+d.box("bb", (7.1, 0), "Transformer\nblock × N", kind="model", color="purple", stack=2, w=1.7, h=1.1, mark="trained")
+d.box("dec", (9.75, 0), "Decoder", kind="decoder", color="purple", mark="trained", w=1.3, h=1)
+d.box("y", (11.55, 0), "Answer", kind="io", color="gray", w=1.3)
+for a, b in (("img", "ve"), ("txt", "te"), ("z", "bb"), ("bb", "dec"), ("dec", "y")):
+    d.arrow(a, b)
+d.arrow("ve", "z", style="elbow", sides=("r", "l"))
+d.arrow("te", "z", style="elbow", sides=("r", "l"))
+d.arrow("ad", "z", sides=("b", "t"))
+d.arrow("dec", "bb", "gradient", style="elbow", sides=("b", "b"), dashed=True)
+d.stages([(["img", "txt", "ve", "te"], "1. Encode", "blue"), (["z", "ad"], "2. Align", "orange"),
+          (["bb", "dec", "y"], "3. Generate", "purple")])
+d.key([("frozen", "frozen"), ("trained", "trained"), ("solid", "forward"), ("dashed", "backward"),
+       ("blue", "image tokens"), ("green", "text tokens")])
+d.draw()
+done(d.fig, "stages_icml")
+
 # 1. training curves with bands, direct labels (NeurIPS)
 fig, ax = fs.figure(preset="neurips", span="single", aspect=0.55)
 steps = np.arange(0, 101, 5)

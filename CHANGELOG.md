@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 (2026-12-22)
+
+- **New optional look, `anchor`** (`anchor-journal` with smaller type): navy for the proposed
+  method, soft hues for the rest, open axes, no grid. It is modelled on
+  [figures4papers](https://github.com/ChenLiu-1996/figures4papers). The default stays `nature`,
+  so existing scripts draw as before.
+- `palettes.roles()` (ours, ablations, baselines), `recipes.metric_panels()` (one panel per
+  metric) and `legend_row()` (one legend for all panels).
+- **Diagrams**: `stages()` (equal regions per stage), `tokens()` (token strips), `key()`,
+  `encoder` and `decoder` shapes, `mark="frozen"|"trained"` and `stack=` for repeated blocks.
+- **`figstudio refs`** finds published method figures by title words, kind, venue and year, using the
+  index of [Top-Conf Paper Figure Gallery](https://github.com/qwdwqfwq/topconf-paper-figure-gallery).
+  The search runs on your machine.
+- `corpus/figure1-gallery/`: measurements of 600 method figures and a review of 96.
+- QA warns about bars whose axis does not include zero (`Q14-baseline`).
+- `corpus/figures4papers/`: measurements and style notes for its 50 figures.
+
 ## 0.2.0 (2026-12-22)
 
 - **Manual edits survive new data.** Running the plotting script again now replays the edits

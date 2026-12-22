@@ -21,14 +21,41 @@ d.group(["lm", "rm"], "RL fine-tuning", color="blue")
 d.save("figures/method")
 ```
 
+## Before drawing: look at a few published ones
+
+```bash
+figstudio refs retrieval agent memory --kind pipeline -n 6 --fetch /tmp/refs
+```
+
+This searches paper titles in an index of about 5,600 method figures from ICLR, ICML, NeurIPS,
+CVPR, ACL and AAAI (kinds: architecture, conceptual, framework, pipeline, taxonomy, teaser;
+also `--venue`, `--year`, `--tier oral|spotlight|best`). Open 3 to 6 of the downloaded images and
+note the layout, how stages are marked and what is left out. Then draw the user's own method.
+
+- The figures belong to their authors. Take layout ideas, never a copy or a trace, and do not
+  put the images in the paper or the repository. Tell the user which papers you looked at.
+- The search runs locally; only the index and the chosen images are downloaded. Do not paste
+  an unpublished method into an online figure generator unless the user asks for that.
+- Skip this step when there is no network or the user already has a layout.
+
 ## Elements
 
 - `box(key, (x, y), text, kind=..., color=..., w=, h=, wrap=)` — centred at (x, y) in
   diagram units (a default box is 1.6 × 0.8). Kinds: `process` (rounded), `model` (bold,
-  stronger fill: trained components), `data` (cylinder: datasets, databases, memory),
+  stronger fill: main components), `encoder` and `decoder` (trapezoids that narrow and widen
+  to the right), `data` (cylinder: datasets, databases, memory),
   `io` (parallelogram: inputs/outputs), `decision` (diamond), `tensor` (stacked layers),
   `circle` (operators such as ⊕), `note` (dashed, italic), `image` (placeholder or
   `image=array`), `text`.
+  `mark="frozen"` or `mark="trained"` adds a snowflake or flame badge; `stack=2` draws sheets behind
+  a repeated block (write "× N" in its text).
+- `tokens(key, (x, y), ["a", "b", "...", "c"], color=...)` — a strip of token cells; a list of
+  colours shows kinds of tokens, a number gives empty cells.
+- `stages([(keys, "1. Encode", "blue"), (keys, "2. Align", "orange")])` — solid tinted regions of
+  equal height (equal width when stacked in rows), one per stage. Leave more than 0.5 units
+  between the nodes of neighbouring stages, 0.75 between rows.
+- `key([("frozen", "frozen"), ("dashed", "inference only"), ("blue", "image tokens")])` — a key
+  under the diagram. Use it whenever a mark, line style or colour carries meaning.
 - `arrow(src, dst, text=None, style="straight"|"elbow"|"curve", sides=("r","l"),
   dashed=False, both=False)` — attaches to box sides; labels sit on a white backing so
   they stay legible over lines. Dashed arrows for optional or inference-only paths.
@@ -43,6 +70,15 @@ d.save("figures/method")
 
 ## Design rules
 
+- Give each input stream one colour and keep it
+  through its encoder; use a new colour where the streams merge. In an RL or pre-training
+  pipeline mark what is frozen and what is trained (`mark=`) and add a `key`.
+- To compare two ideas, draw the same base picture twice and change only the part that
+  differs; colour the words like the arrows they describe.
+
+- From a study of ML method figures (`corpus/figure1-gallery/` in the repository): most are 1.6
+  to 3 times as wide as high (median 2.25), more than half white, with 3 or 4 hues; 82 of 96 title
+  their stages and 71 of 96 frame them. The clearest ones hold less and keep one main direction.
 - Flow left → right (or top → bottom); one main path, side paths visually lighter.
 - Colour by role, not decoration: e.g. blue = trained, grey = frozen/data, orange = reward
   or loss, green = output. Say what colours mean in the caption or a small key.

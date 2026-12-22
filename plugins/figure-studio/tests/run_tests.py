@@ -306,6 +306,94 @@ def diagram_layout_edits_survive_relabelling():
     assert run.text == "New encoder" and run.font.italic
 
 
+def staged_diagram(path, text="Block"):
+    fs.apply("icml")
+    d = fs.Diagram(venue="icml", span="wide")
+    d.tokens("tok", (0, 0), ["a", "...", "b"], color=["blue", "gray", "green"])
+    d.box("enc", (2.4, 0), "Enc", kind="encoder", mark="frozen", w=1.2)
+    d.box("bb", (5, 0.6), text, kind="model", stack=2, mark="trained")
+    d.box("dec", (7.6, 0), "Dec", kind="decoder")
+    d.arrow("tok", "enc")
+    d.arrow("enc", "bb", style="elbow", sides=("r", "l"))
+    d.arrow("bb", "dec", style="elbow", sides=("t", "t"))
+    d.stages([(["tok", "enc"], "1. In"), (["bb"], "2. Mid"), (["dec"], "3. Out")])
+    d.key([("frozen", "frozen"), ("dashed", "optional"), ("blue", "text")] + [("green", f"entry {i}") for i in range(9)])
+    return d, d.save(path, quiet=True)
+
+
+@test
+def staged_diagram_is_aligned_and_glued():
+    p = f"{TMP}/st/d"
+    d, r = staged_diagram(p)
+    assert not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    boxes = [d._group_box(g) for g in d.items if g["kind"] == "group"]
+    assert len({(round(b[2], 6), round(b[3], 6)) for b in boxes}) == 1, "stages differ in height"
+    assert all(a[1] < b[0] for a, b in zip(boxes, boxes[1:])), "stages overlap"
+    assert len(d._layout_key(d.unit_in)["rows"]) > 1, "a long key must wrap"
+    prs, s = shapes_of(p + ".pptx")
+    ids = {x.shape_id for v in s.values() for x in v}
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    ends = [e for v in s.values() for x in v for t in ("stCxn", "endCxn") for e in x._element.iter(ns + t)]
+    assert len({(e.getparent(), e.tag) for e in ends}) == 6 and all(int(e.get("id")) in ids for e in ends)
+    for name in ("tok", "enc", "bb", "key frozen"):
+        assert s[name][0].shape_type == 6, f"{name} must be one group"  # 6: MSO group
+    for bad in (dict(mark="cold"), dict(kind="io", stack=2)):
+        try:
+            d.box("bad", (0, 0), "x", **bad)
+            raise SystemError(bad)
+        except ValueError:
+            pass
+
+
+@test
+def moved_marked_box_survives_new_text():
+    p = f"{TMP}/st2/d"
+    staged_diagram(p)
+    prs, s = shapes_of(p + ".pptx")
+    s["bb"][0].top += 200000
+    prs.save(p + ".pptx")
+    moved = absolute(p + ".pptx", "sheet1")  # a part of the group, at its place on the slide
+    staged_diagram(p, "Layer")
+    assert max(abs(a - b) for a, b in zip(absolute(p + ".pptx", "sheet1"), moved)) < 5
+    _, s = shapes_of(p + ".pptx")
+    assert "Layer" in [c.text_frame.text for c in s["bb"][0].shapes if c.has_text_frame]
+
+
+@test
+def refs_search_is_local_and_checked():
+    from figstudio import refs
+    x = dict(venue="icml", year=2025, authors=[], pattern="pipeline", paper="https://example.org/1", w=2, h=1)
+    idx = [dict(x, id="a", title="Agents with Tool Use", image="images/icml/a.jpg"),
+           dict(x, id="b", title="Tool Learning", image="images/icml/b.jpg", year=2027),
+           dict(x, id="c", title="Diffusion for Agent Tools", image="images/icml/c.jpg", pattern="teaser", award="Best")]
+    ids = lambda *a, **k: [h["id"] for h in refs.search(*a, index=idx, **k)]
+    assert ids("tool agents")[-1] == "b" and ids("tools", kind="teaser") == ["c"] and ids("tool", year=2027) == ["b"]
+    assert ids("", tier="best") == ["c"] and ids("protein") == []
+    for path in ("images/../../x.jpg", "https://evil.example/x.jpg", "images/x.sh"):
+        try:
+            refs.image_url(dict(x, image=path))
+            raise SystemError(path)
+        except ValueError:
+            pass
+    old = refs._get, os.environ.get("FIGSTUDIO_GALLERY")
+    try:
+        import json
+        import contextlib
+        import io
+        from figstudio import cli
+        refs._get = lambda url, limit: b"\xff\xd8 test"
+        os.environ["FIGSTUDIO_GALLERY"] = f"{TMP}/idx.json"
+        json.dump(idx, open(f"{TMP}/idx.json", "w", encoding="utf-8"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["refs", "agent", "--fetch", f"{TMP}/refs"])
+        assert not code and "Agents with Tool Use" in out.getvalue()
+        assert {"a.jpg", "c.jpg", "SOURCES.md", ".gitignore"} == set(os.listdir(f"{TMP}/refs"))
+    finally:
+        refs._get = old[0]
+        os.environ.pop("FIGSTUDIO_GALLERY") if old[1] is None else os.environ.update(FIGSTUDIO_GALLERY=old[1])
+
+
 @test
 def preset_colours_are_distinguishable():
     from figstudio import styles
@@ -314,6 +402,65 @@ def preset_colours_are_distinguishable():
         for kind in (None, "deutan", "protan", "tritan"):
             d, pair = C.min_pairwise(pal, kind)
             assert d >= 8, (name, kind, d, [pal[i] for i in pair])
+
+
+@test
+def anchor_look_is_opt_in():
+    import subprocess
+    # a fresh process, because earlier tests applied presets by name
+    code = ("import figstudio as fs\n"
+            "get = lambda **k: fs.figure(**k)[0]._figstudio['preset']\n"
+            "print(get(), get(venue='icml'), fs.Diagram(venue='icml').preset)\n"
+            "with fs.use('anchor'): print(get(venue='icml'))\n"
+            "print(get(), get(preset='anchor', venue='icml'))")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.stdout.split() == ["nature"] * 3 + ["anchor", "nature", "anchor"], (r.stdout, r.stderr)
+
+
+@test
+def colours_by_role():
+    c = palettes.roles("Ours", ["v1", "v2"], ["a", "b", "c", "d", "e"])
+    assert list(c)[-1] == "Ours" and c["Ours"] == "#0F4D92"
+    assert C.luminance(c["v1"]) > C.luminance(c["v2"]) > C.luminance(c["Ours"])
+    four = list(palettes.roles("Ours", ["v1", "v2"], ["a", "b", "c", "d"]).values())
+    for kind in (None, "deutan", "protan", "tritan"):
+        assert C.min_pairwise(four, kind)[0] >= 10, kind
+    fam = palettes.roles("Ours", baselines={"x": ["s", "l"], "y": ["t"]})
+    assert C.luminance(fam["s"]) > C.luminance(fam["l"])
+    try:
+        palettes.roles("Ours", baselines=list("abcdefgh"))
+        raise SystemError
+    except ValueError:
+        pass
+    fig, ax = fs.figure(preset="anchor")
+    R.lines(ax, [0, 1], {"a": [0, 1], "Ours": [0, 2]}, highlight="Ours")
+    assert ax.get_lines()[1].get_color() == "#0F4D92" and ax.get_lines()[0].get_color() != "#B0B0B0"
+
+
+@test
+def metric_panels_share_one_legend():
+    from pptx import Presentation
+    fig, axs = fs.figure(preset="anchor", venue="icml", span="wide", ncols=2, aspect=0.4)
+    R.metric_panels(axs, ["a", "Ours"], {"Acc": [80, 82], "RMSE": [.4, .3]}, better={"RMSE": "min"}, highlight="Ours",
+                    refs={"Chance": {"Acc": 50}})
+    leg = fs.legend_row(fig)
+    assert [t.get_text() for t in leg.get_texts()] == ["a", "Ours", "Chance"]
+    assert axs[0].get_ylim()[0] == 0 and axs[1].get_title() == "RMSE \u2193"
+    r = fs.save(fig, f"{TMP}/mp/fig", quiet=True)
+    assert not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    names = [s.name for s in walk(Presentation(f"{TMP}/mp/fig.pptx").slides[0].shapes)]
+    assert "Legend" in names, names[:40]
+
+
+@test
+def qa_flags_cut_bar_axes():
+    def codes(lim, **kw):
+        fig, ax = fs.figure(preset="anchor")
+        (ax.barh if kw else ax.bar)([0, 1], [.80, .82])
+        (ax.set_xlim if kw else ax.set_ylim)(lim)
+        return {c for _, c, _ in fs.qa.check(fig)}
+    assert "Q14-baseline" in codes((.75, .85)) and "Q14-baseline" in codes((.75, .85), h=1)
+    assert "Q14-baseline" not in codes((0, 1)) and "Q14-baseline" not in codes((0, 1), h=1)
 
 
 @test

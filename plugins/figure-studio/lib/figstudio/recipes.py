@@ -9,7 +9,7 @@ from matplotlib import rcParams
 from matplotlib.colors import TwoSlopeNorm, to_hex
 
 from . import colors as C
-from . import palettes
+from . import palettes, styles
 from .core import direct_labels
 
 
@@ -18,7 +18,13 @@ def _cycle(n, colors=None, highlight=None, names=None):
         return list(colors)[:n] if not isinstance(colors, dict) else [colors[k] for k in names]
     if highlight is not None:
         idx = names.index(highlight) if names and highlight in names else int(highlight)
-        return palettes.highlight(n - 1, idx)
+        p = styles.PRESETS[styles.current_preset()]
+        focus = p.get("focus")
+        if not focus:
+            return palettes.highlight(n - 1, idx)
+        soft = [c for c in palettes.get(p["palette"]) if c != focus]
+        cols = soft[:n - 1] if n - 1 <= len(soft) else [palettes.HIGHLIGHT["context"]] * (n - 1)
+        return cols[:idx] + [focus] + cols[idx:]
     cyc = rcParams["axes.prop_cycle"].by_key()["color"]
     if n > len(cyc):
         raise ValueError(f"{n} series but the palette has {len(cyc)} colours; use small multiples or highlight=")
@@ -35,7 +41,7 @@ def lines(ax, x, ys, err=None, labels="direct", highlight=None, colors=None, mar
 
     err: {name: std} (symmetric band) or {name: (lo, hi)}. labels: 'direct' (text at line end,
     best for <= 6 series), 'legend', or None. highlight: the one series to emphasise; the
-    rest turn grey. markers='auto' adds markers when there are <= 12 x points.
+    rest turn grey (soft colours in the `anchor` presets). markers='auto' adds markers when there are <= 12 x points.
     """
     names = list(ys)
     cols = _cycle(len(names), colors, highlight, names)
@@ -91,7 +97,8 @@ def bars(ax, categories, values, err=None, horizontal=False, sort=False, annotat
     k = len(names)
     cols = _cycle(k, colors, highlight if k > 1 else None, names)
     if k == 1 and highlight is not None:
-        cols = [palettes.HIGHLIGHT["focus"] if c == highlight else palettes.HIGHLIGHT["context"] for c in cats]
+        focus = styles.PRESETS[styles.current_preset()].get("focus", palettes.HIGHLIGHT["focus"])
+        cols = [focus if c == highlight else palettes.HIGHLIGHT["context"] for c in cats]
     w = width / k
     pos = np.arange(len(cats))
     for i, n in enumerate(names):
@@ -139,6 +146,46 @@ def bars(ax, categories, values, err=None, horizontal=False, sort=False, annotat
         ax.legend(ncols=min(k, 4), loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False)
     _labels(ax, xlabel, ylabel)
     return ax
+
+
+def metric_panels(axes, methods, metrics, err=None, better=None, refs=None, colors=None, highlight=None,
+                  fmt="{:.2f}", annotate=True):
+    """One small panel per metric, one bar per method: the usual "we compare on 3-5 metrics" figure.
+
+    metrics: {"AUROC": [one value per method], ...}; err: same shape. better: {"RMSE": "min"}; the
+    title gets an up or down arrow (default "max"; None for no arrow). refs: {"Zero-shot": {"AUROC": 0.5}} draws a
+    labelled reference line. colors: palettes.roles(...) or a list; highlight: name of our method.
+    Method names go into one shared legend: call fs.legend_row(fig) afterwards. Bars start at zero;
+    if the differences then disappear, use dots() instead of cutting the axis.
+    """
+    methods, axes = list(methods), list(np.ravel(axes))
+    cols = _cycle(len(methods), colors, highlight, methods)
+    aw = rcParams["axes.linewidth"]
+    for ax, (metric, vals) in zip(axes, metrics.items()):
+        v = np.asarray(vals, float)
+        e = np.asarray(err[metric], float) if err and err.get(metric) is not None else np.zeros(len(v))
+        for i, m in enumerate(methods):
+            ax.bar(i, v[i], width=0.82, color=cols[i], label=m, edgecolor="none", zorder=2)
+            if e[i]:
+                ax.errorbar(i, v[i], yerr=e[i], fmt="none", ecolor="#222222", elinewidth=aw * 0.8, capsize=1.8,
+                            capthick=aw * 0.8, zorder=3)
+            if annotate:
+                on_line = any(at.get(metric) is not None for at in (refs or {}).values())
+                ax.annotate(fmt.format(v[i]), (i, max(v[i] + e[i], 0)), xytext=(0, 2), textcoords="offset points",
+                            ha="center", va="bottom", fontsize=rcParams["xtick.labelsize"], zorder=4,
+                            bbox=dict(fc=ax.get_facecolor(), ec="none", pad=0.4) if on_line else None)
+        for k, (name, at) in enumerate((refs or {}).items()):
+            if at.get(metric) is not None:
+                ax.axhline(at[metric], color=["#444444", "#B22222", "#C65D00"][k % 3], lw=aw, zorder=1,
+                           ls=["--", (0, (5, 2)), "-"][k % 3], label=name)
+        way = (better or {}).get(metric, "max")
+        ax.set_title(metric + {"max": " \u2191", "min": " \u2193"}.get(way, ""))
+        ax.set_xticks([])
+        ax.grid(False)
+        ax.margins(x=0.06, y=0.14 if annotate else 0.05)
+        if (v - e).min() >= 0:
+            ax.set_ylim(bottom=0)
+    return axes
 
 
 def dots(ax, labels, est, lo=None, hi=None, err=None, ref=None, groups=None, color=None, xlabel=None,

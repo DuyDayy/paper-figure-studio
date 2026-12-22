@@ -16,8 +16,10 @@ import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import rcParams
+from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch, Polygon, Rectangle
 from matplotlib.path import Path
+from matplotlib.textpath import TextPath
 
 from . import colors as C
 from . import styles
@@ -27,6 +29,8 @@ ACCENT = {"blue": "#0072B2", "orange": "#E69F00", "green": "#009E73", "red": "#D
           "sky": "#56B4E9", "yellow": "#F0E442", "gray": "#7F7F7F", "black": "#222222", "teal": "#16A085",
           "navy": "#1F4E79"}
 ORDER = ["blue", "orange", "green", "purple", "sky", "red", "teal", "gray"]
+SHEET = 0.09  # how far each sheet of a stack shows above the one in front (diagram units)
+MARK = 0.15  # radius of the frozen / trained badge (diagram units)
 
 
 class Diagram:
@@ -44,6 +48,7 @@ class Diagram:
         self.fs = fontsize or self.p["base"]
         self.nodes = {}
         self.items = []  # (zorder, callable(ax))
+        self._key = None
         self._k = 0
 
     # -- elements -------------------------------------------------------------
@@ -53,13 +58,19 @@ class Diagram:
         return ACCENT.get(color, color)
 
     def box(self, key, xy, text="", kind="process", color=None, w=None, h=None, wrap=None, fontsize=None,
-            bold=None, fill=None, edge=None, image=None):
+            bold=None, fill=None, edge=None, image=None, mark=None, stack=0):
         """Add a node centred at xy (diagram units).
 
-        kind: process | model | data | io | decision | note | tensor | circle | text | image
+        kind: process | model | encoder | decoder | data | io | decision | note | tensor | circle | text | image
         color: a name (blue, orange, green, purple, sky, red, teal, gray, navy) or hex.
         wrap: wrap text at this many characters.
+        mark: "frozen" (snowflake) or "trained" (flame), a badge on the top right corner.
+        stack: number of sheets behind the box, for a block that repeats (write the count in the text).
         """
+        if mark not in (None, "frozen", "trained"):
+            raise ValueError(f"mark={mark!r}: use 'frozen' or 'trained'")
+        if stack and kind not in ("process", "model"):
+            raise ValueError("stack= works with kind='process' and kind='model'")
         defaults = {"circle": (0.5, 0.5), "decision": (1.6, 1.0), "tensor": (0.9, 1.4), "text": (1.6, 0.5)}
         dw, dh = defaults.get(kind, (1.6, 0.8))
         w, h = w or dw, h or dh
@@ -68,12 +79,29 @@ class Diagram:
             text = "\n".join(textwrap.wrap(text, wrap))
         node = dict(key=key, x=xy[0], y=xy[1], w=w, h=h, kind=kind, acc=acc, text=text,
                     fs=fontsize or (self.fs if kind != "note" else self.fs - 1),
-                    bold=bold if bold is not None else kind == "model",
-                    fill=fill or (C.to_hex(C.tint(acc, 0.72 if kind == "model" else 0.85))),
-                    edge=edge or C.to_hex(C.shade(acc, 0.15)), image=image, z=2 + 0.01 * self._k)
+                    bold=bold if bold is not None else kind in ("model", "encoder", "decoder"),
+                    fill=fill or (C.to_hex(C.tint(acc, 0.72 if kind in ("model", "encoder", "decoder") else 0.85))),
+                    edge=edge or self.p.get("node_edge") or C.to_hex(C.shade(acc, 0.15)), image=image, mark=mark,
+                    stack=int(stack), z=2 + 0.01 * self._k)
         self._k += 1
         self.nodes[key] = node
         self.items.append(node)
+        return node
+
+    def tokens(self, key, xy, cells, color=None, size=0.4, fontsize=None):
+        """A strip of token cells centred at xy, e.g. cells=["a", "b", "...", "c"] or cells=6 for empty ones.
+
+        color: one name for the strip, or a list with one name per cell (to show kinds of tokens).
+        Arrows attach to the strip as a whole.
+        """
+        cells = [""] * cells if isinstance(cells, int) else [str(c) for c in cells]
+        if not cells:
+            raise ValueError("tokens() needs at least one cell")
+        cols = list(color) if isinstance(color, (list, tuple)) else [color or "gray"] * len(cells)
+        if len(cols) != len(cells):
+            raise ValueError(f"{len(cols)} colours for {len(cells)} cells")
+        node = self.box(key, xy, kind="tokens", color=cols[0], w=size * len(cells), h=size, fontsize=fontsize)
+        node.update(cells=cells, cell_colors=[self._color(c) for c in cols])
         return node
 
     def text(self, key, xy, text, fontsize=None, color="#333333", ha="center", italic=False, bold=False):
@@ -98,6 +126,24 @@ class Diagram:
         self.items.append(dict(kind="group", keys=list(keys), label=label, acc=self._color(color), pad=pad,
                                dashed=dashed, label_loc=label_loc, z=0.5 + 0.001 * len(self.items)))
 
+    def stages(self, specs, pad=0.25):
+        """Solid tinted containers for the stages of a method, all with the same height (or, for stages
+        stacked in rows, the same width). specs: [(keys, title), ...] or [(keys, title, color), ...].
+        Leave more than 2 * pad between the nodes of neighbouring stages (rows also need 0.25 for the title).
+        """
+        specs = [(list(s[0]), s[1], s[2] if len(s) > 2 else ORDER[i % len(ORDER)]) for i, s in enumerate(specs)]
+        mid = [np.mean([(self.nodes[k]["x"], self.nodes[k]["y"]) for k in keys], axis=0) for keys, _, _ in specs]
+        axis = "x" if np.ptp([m[0] for m in mid]) >= np.ptp([m[1] for m in mid]) else "y"
+        shared = [k for keys, _, _ in specs for k in keys]
+        for keys, title, color in specs:
+            self.group(keys, title, color=color, pad=pad, dashed=False, label_loc="top")
+            self.items[-1].update(align=axis, shared=shared)
+
+    def key(self, entries):
+        """A key under the diagram. entries: [(what, meaning), ...], where what is "frozen", "trained",
+        "solid" or "dashed" (arrows), or a colour name."""
+        self._key = [(str(w), str(m)) for w, m in entries]
+
     def row(self, keys_texts, start=(0, 0), gap=0.6, arrows=True, **box_kw):
         """Lay out boxes left to right and chain them with arrows. keys_texts: [(key, text), ...]."""
         x, y = start
@@ -120,6 +166,10 @@ class Diagram:
         if n["kind"] == "tensor":  # the front sheet of the stack
             x, y, w, h = x - 0.12, y - 0.12, w - 0.24, h - 0.24
         slant = 0.09 * w if n["kind"] == "io" else 0  # slanted side at mid-height
+        if n["kind"] in ("encoder", "decoder"):  # sloping top and bottom, at mid-width
+            h *= 0.78
+        if n.get("stack") and side == "t":
+            return x, y + h / 2 + SHEET * n["stack"]
         return {"r": (x + w / 2 - slant, y), "l": (x - w / 2 + slant, y), "t": (x, y + h / 2), "b": (x, y - h / 2)}[side]
 
     def _sides(self, a, b):
@@ -149,22 +199,38 @@ class Diagram:
                 ys += [q[1] for q in route] + ([max(q[1] for q in route) + 0.25] if it["text"] else [])
         for n in self.nodes.values():
             xs += [n["x"] - n["w"] / 2, n["x"] + n["w"] / 2]
-            ys += [n["y"] - n["h"] / 2, n["y"] + n["h"] / 2]
+            ys += [n["y"] - n["h"] / 2, _top(n)]
+            if n.get("mark"):
+                xs.append(n["x"] + n["w"] / 2 + MARK / 2)
         for it in self.items:
             if it["kind"] == "group":
-                ns = [self.nodes[k] for k in it["keys"]]
-                xs.append(min(n["x"] - n["w"] / 2 for n in ns) - it["pad"])
-                xs.append(max(n["x"] + n["w"] / 2 for n in ns) + it["pad"])
-                ys.append(min(n["y"] - n["h"] / 2 for n in ns) - it["pad"])
-                ys.append(max(n["y"] + n["h"] / 2 for n in ns) + it["pad"] + (0.3 if it["label"] else 0))
+                gx0, gx1, gy0, gy1 = self._group_box(it)
+                xs += [gx0, gx1]
+                ys += [gy0, gy1 + (0.05 if it["label"] else 0)]
         m = 0.08
         return min(xs) - m, max(xs) + m, min(ys) - m, max(ys) + m
+
+    def _group_box(self, g):
+        def span(keys):
+            ns = [self.nodes[k] for k in keys]
+            return (min(n["x"] - n["w"] / 2 for n in ns) - g["pad"], max(n["x"] + n["w"] / 2 for n in ns) + g["pad"],
+                    min(n["y"] - n["h"] / 2 for n in ns) - g["pad"],
+                    max(_top(n) for n in ns) + g["pad"] + (0.25 if g["label"] else 0))
+        x0, x1, y0, y1 = span(g["keys"])
+        if g.get("align"):
+            a = span(g["shared"])
+            x0, x1, y0, y1 = (x0, x1, a[2], a[3]) if g["align"] == "x" else (a[0], a[1], y0, y1)
+        return x0, x1, y0, y1
 
     # -- drawing ---------------------------------------------------------------
     def draw(self):
         x0, x1, y0, y1 = self._bounds()
         bw, bh = x1 - x0, y1 - y0
         unit = self.unit or self.width / bw
+        key = self._layout_key(unit) if self._key else None
+        if key:
+            y0 -= key["height"]
+            bh = y1 - y0
         height = self.height or bh * unit
         fig = plt.figure(figsize=(self.width, height))
         fig.set_layout_engine("none")
@@ -175,7 +241,7 @@ class Diagram:
         if self.height:  # centre content vertically
             extra = height / unit - bh
             ax.set_ylim(y0 - extra / 2, y1 + extra / 2)
-        self.unit_pt = unit * 72
+        self.unit_in, self.unit_pt = unit, unit * 72
         for it in sorted(self.items, key=lambda i: i["z"]):
             k = it["kind"]
             if k == "group":
@@ -188,6 +254,8 @@ class Diagram:
                         zorder=it["z"], gid=f"{it['key']}::text")
             else:
                 self._draw_node(ax, it)
+        if key:
+            self._draw_key(ax, key, x0, y0)
         fig._figstudio = {"preset": self.preset, "venue": self.venue, "span": self.span}
         fig._figstudio_diagram = self._pptx_meta
         self.fig, self.ax = fig, ax
@@ -207,7 +275,7 @@ class Diagram:
         nodes = {}
         for k, n in self.nodes.items():
             if n["kind"] != "label":
-                nodes[k] = dict(kind=n["kind"], box=pt((n["x"] - n["w"] / 2, n["y"] - n["h"] / 2))
+                nodes[k] = dict(kind=n["kind"], composite=bool(n.get("mark") or n.get("stack")), box=pt((n["x"] - n["w"] / 2, n["y"] - n["h"] / 2))
                                 + pt((n["x"] + n["w"] / 2, n["y"] + n["h"] / 2)))
         arrows = {}
         for a in self.items:
@@ -241,9 +309,16 @@ class Diagram:
         lw = max(0.6, rcParams["axes.linewidth"] * 1.2)
         gid = f"{n['key']}::shape"
         z = n["z"]
+        if n.get("mark") or n.get("stack"):
+            gid = f"{n['key']}::layer0"  # the part arrows are glued to when the node is a PowerPoint group
         kw = dict(facecolor=n["fill"], edgecolor=n["edge"], lw=lw, zorder=z, gid=gid)
         if k in ("process", "model", "image"):
             r = min(w, h) * 0.18
+            for i in range(n["stack"], 0, -1):  # like a deck of cards seen from the front
+                cut = 0.07 * i
+                ax.add_patch(FancyBboxPatch((x - w / 2 + cut, y - h / 2 + SHEET * i), w - 2 * cut, h,
+                                            boxstyle=f"round,pad=0,rounding_size={r}",
+                                            **dict(kw, zorder=z - 0.0001 * i, gid=f"{n['key']}::sheet{i}")))
             ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle=f"round,pad=0,rounding_size={r}", **kw))
             if k == "image":
                 if n["image"] is not None:
@@ -252,6 +327,25 @@ class Diagram:
                 else:
                     ax.add_patch(Rectangle((x - w / 2 + 0.06, y - h / 2 + 0.06), w - 0.12, h - 0.12, facecolor="none",
                                            edgecolor=n["edge"], hatch="///", lw=0, zorder=z + 0.001, alpha=0.5))
+        elif k in ("encoder", "decoder"):
+            s = 0.22 * h
+            left, right = (0, s) if k == "encoder" else (s, 0)
+            ax.add_patch(Polygon([(x - w / 2, y + h / 2 - left), (x + w / 2, y + h / 2 - right),
+                                  (x + w / 2, y - h / 2 + right), (x - w / 2, y - h / 2 + left)], closed=True, **kw))
+        elif k == "tokens":
+            cw = w / len(n["cells"])
+            ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, facecolor="white", edgecolor=n["edge"], lw=lw,
+                                   zorder=z, gid=f"{n['key']}::layer0"))
+            for i, (t, acc) in enumerate(zip(n["cells"], n["cell_colors"])):
+                fill = C.to_hex(C.tint(acc, 0.65))
+                x0, zi = x - w / 2 + i * cw, z + 0.0004 * (i + 1) / len(n["cells"])
+                gap = t in ("...", "\u2026")
+                if not gap:
+                    ax.add_patch(Rectangle((x0, y - h / 2), cw, h, facecolor=fill, edgecolor=C.to_hex(C.shade(acc, 0.15)),
+                                           lw=lw, zorder=zi, gid=f"{n['key']}::cell{i + 1}"))
+                if t:
+                    ax.text(x0 + cw / 2, y, "\u2026" if gap else t, ha="center", va="center", fontsize=n["fs"],
+                            color="#222222" if gap else C.text_on(fill), zorder=zi, gid=f"{n['key']}::text{i + 1}")
         elif k == "data":  # cylinder
             e = min(0.18 * h, 0.15)
             verts = [(x - w / 2, y + h / 2 - e), (x - w / 2, y - h / 2 + e)]
@@ -285,6 +379,55 @@ class Diagram:
             ax.text(x, ty, n["text"], ha="center", va="center", fontsize=n["fs"], color=color, linespacing=1.15,
                     fontweight="bold" if n["bold"] else "normal", style="italic" if k == "note" else "normal",
                     zorder=z + 0.005, gid=f"{n['key']}::text")
+        if n.get("mark"):
+            top = y + h / 2 - (0.22 * h if k == "encoder" else 0)
+            _badge(ax, x + w / 2 - MARK / 2, top - MARK / 3, MARK, n["mark"], z + 0.006, n["key"], lw)
+
+    # -- key -------------------------------------------------------------------
+    def _layout_key(self, unit):
+        """Row-wise layout of the key in diagram units: [(row, x, what, meaning, text width)]."""
+        upt = unit * 72
+        fs = max(self.fs - 1, 6)
+        prop = FontProperties(family=rcParams["font.family"])
+        icon, gap, sep = 1.5 * fs / upt, 0.4 * fs / upt, 1.6 * fs / upt
+        limit = self.width / unit - 0.2
+        rows, used = [[]], 0.0
+        for what, meaning in self._key:
+            tw = TextPath((0, 0), meaning, size=fs, prop=prop).get_extents().width / upt
+            need = icon + gap + tw
+            if rows[-1] and used + sep + need > limit:
+                rows.append([])
+                used = 0.0
+            x = used + (sep if rows[-1] else 0)
+            rows[-1].append((x, what, meaning))
+            used = x + need
+            rows[-1][0] = rows[-1][0][:3] + (used,)
+        line = 1.7 * fs / upt
+        return dict(rows=rows, fs=fs, icon=icon, gap=gap, line=line, height=line * len(rows) + 0.5 * line)
+
+    def _draw_key(self, ax, key, x0, y0):
+        lw = max(0.6, rcParams["axes.linewidth"] * 1.2)
+        i = 0
+        for r, row in enumerate(key["rows"]):
+            y = y0 + key["line"] * (len(key["rows"]) - r - 0.5) + 0.15 * key["line"]
+            left = x0 + (self.width / self.unit_in - row[0][3]) / 2
+            for entry in row:
+                x, what, meaning = entry[:3]
+                z, i = 3 + 0.01 * i, i + 1
+                cx, name, s = left + x + key["icon"] / 2, f"key {meaning}", key["icon"]
+                if what in ("frozen", "trained"):
+                    _badge(ax, cx, y, s * 0.42, what, z, name, lw)
+                elif what in ("solid", "dashed"):
+                    ax.add_patch(FancyArrowPatch((cx - s / 2, y), (cx + s / 2, y), arrowstyle="-|>", mutation_scale=lw * 6,
+                                                 color="#333333", lw=lw, ls="--" if what == "dashed" else "-", shrinkA=0,
+                                                 shrinkB=0, zorder=z, gid=f"{name}::line"))
+                else:
+                    acc = self._color(what)
+                    ax.add_patch(Rectangle((cx - s * 0.36, y - s * 0.28), s * 0.72, s * 0.56, lw=lw, zorder=z,
+                                           facecolor=C.to_hex(C.tint(acc, 0.72)), gid=f"{name}::swatch",
+                                           edgecolor=self.p.get("node_edge") or C.to_hex(C.shade(acc, 0.15))))
+                ax.text(left + x + s + key["gap"], y, meaning, ha="left", va="center", fontsize=key["fs"],
+                        color="#222222", zorder=z + 0.005, gid=f"{name}::text")
 
     def _draw_arrow(self, ax, a):
         verts, _ = self._route(a)
@@ -322,11 +465,7 @@ class Diagram:
                         gid=f"{name} label::text")
 
     def _draw_group(self, ax, g):
-        ns = [self.nodes[k] for k in g["keys"]]
-        x0 = min(n["x"] - n["w"] / 2 for n in ns) - g["pad"]
-        x1 = max(n["x"] + n["w"] / 2 for n in ns) + g["pad"]
-        y0 = min(n["y"] - n["h"] / 2 for n in ns) - g["pad"]
-        y1 = max(n["y"] + n["h"] / 2 for n in ns) + g["pad"] + (0.25 if g["label"] else 0)
+        x0, x1, y0, y1 = self._group_box(g)
         name = g["label"] or "group"
         ax.add_patch(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, boxstyle="round,pad=0,rounding_size=0.12",
                                     facecolor=C.to_hex(C.tint(g["acc"], 0.93)), edgecolor=C.to_hex(C.tint(g["acc"], 0.35)),
@@ -343,6 +482,32 @@ class Diagram:
             self.draw()
         kw.setdefault("source", None)
         return _save(self.fig, path, **kw)
+
+
+def _top(n):
+    return n["y"] + n["h"] / 2 + SHEET * (n.get("stack") or 0)
+
+
+def _badge(ax, x, y, r, mark, z, name, lw):
+    """Snowflake (frozen) or flame (trained) on a white disc; told apart by shape, not only by colour."""
+    col = "#1F6FB2" if mark == "frozen" else "#C2410C"
+    ax.add_patch(Circle((x, y), r, facecolor="white", edgecolor=col, lw=lw * 0.8, zorder=z, gid=f"{name}::badge"))
+    if mark == "frozen":
+        v, c = [], []
+        for t in np.pi / 2 + np.arange(6) * np.pi / 3:
+            u, p = np.array([np.cos(t), np.sin(t)]), np.array([-np.sin(t), np.cos(t)])
+            fork = 0.42 * u
+            v += [(0, 0), 0.72 * u, 0.66 * u + 0.2 * p, fork, 0.66 * u - 0.2 * p]
+            c += [Path.MOVETO, Path.LINETO, Path.MOVETO, Path.LINETO, Path.LINETO]
+        path = Path(np.array(v) * r + (x, y), c)
+        ax.add_patch(PathPatch(path, facecolor="none", edgecolor=col, lw=lw * 0.8, zorder=z + 0.001, gid=f"{name}::{mark}"))
+    else:
+        v = [(0.05, 0.78), (0.1, 0.35), (0.55, 0.25), (0.5, -0.2), (0.47, -0.55), (0.2, -0.7), (0, -0.7),
+             (-0.3, -0.7), (-0.52, -0.48), (-0.5, -0.15), (-0.48, 0.1), (-0.3, 0.2), (-0.25, 0.4),
+             (-0.15, 0.3), (-0.1, 0.2), (-0.1, 0.1), (0.05, 0.3), (0.1, 0.5), (0.05, 0.78), (0.05, 0.78)]
+        c = [Path.MOVETO] + [Path.CURVE4] * 18 + [Path.CLOSEPOLY]
+        ax.add_patch(PathPatch(Path(np.array(v) * r + (x, y), c), facecolor=col, edgecolor="none", zorder=z + 0.001,
+                               gid=f"{name}::{mark}"))
 
 
 def _ellipse_path(cx, cy, rx, ry):
