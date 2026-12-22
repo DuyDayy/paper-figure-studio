@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-22)
 
 - **New optional look, `anchor`** (`anchor-journal` with smaller type): navy for the proposed
   method, soft hues for the rest, open axes, no grid. It is modelled on
