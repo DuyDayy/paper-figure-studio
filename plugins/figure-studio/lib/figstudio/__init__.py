@@ -14,6 +14,6 @@ from .styles import PRESETS, VENUES, apply, use, width
 from .sync import status, sync
 from .table import Table
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = ["figure", "save", "slides", "panel_labels", "direct_labels", "legend_row", "recipes", "Diagram", "Table", "use",
            "apply", "width", "palettes", "colors", "qa", "sync", "status", "PRESETS", "VENUES"]

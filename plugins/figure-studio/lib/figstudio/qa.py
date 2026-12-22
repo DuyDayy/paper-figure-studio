@@ -95,6 +95,11 @@ def check(fig, venue=None, span=None, preset=None, min_pt=None):
         if abs(best[1] - w_in) / best[1] > 0.03 and not (span and span not in ("single", "wide", "double")):
             add("WARN", "Q1-size", f"width {w_in:.2f} in matches neither the {venue} column ({single:.2f} in) "
                                    f"nor full width ({wide:.2f} in); LaTeX will rescale and font sizes will drift")
+    # Q15 icons in illustrated diagrams
+    icons, most = getattr(fig, "_figstudio", {}).get("icons", (0, 0))
+    if icons > most:
+        add("WARN", "Q15-icons", f"{icons} icons; more than {most} turn a method figure for this venue into decoration. "
+                                 "Keep them for the main actors and use plain boxes for the rest")
     # Q2 font size
     floor = min_pt or (5.0 if (preset or "") in ("nature", "science", "cell", "anchor-journal") else 6.0)
     texts = _visible_texts(fig)

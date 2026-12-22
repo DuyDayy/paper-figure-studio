@@ -645,6 +645,250 @@ def tikz_compiles_if_latex():
     assert r.returncode == 0, r.stdout[-800:]
 
 
+@test
+def illustration_follows_the_venue():
+    from figstudio import styles
+    from figstudio.icons import ICONS
+
+    def draw(venue, illustrate="auto", icons=("agent", "search")):
+        fs.apply("neurips")
+        d = fs.Diagram(venue=venue, span="wide", illustrate=illustrate)
+        for i, name in enumerate(icons):
+            d.icon(f"n{i}", (2.4 * (i % 6), -2 * (i // 6)), name, "Two\nlines" if i % 2 else "One")
+        d.arrow("n0", "n1")
+        d.stages([(["n0"], "1. In"), (["n1"], "2. Out")])
+        p = f"{TMP}/il/{venue}-{illustrate}-{len(icons)}"
+        return d, d.save(p, quiet=True), shapes_of(p + ".pptx")[1]
+    assert set(styles.ILLUSTRATION) <= set(styles.VENUES)
+    d, r, s = draw("neurips")
+    assert d.level == "full" and not [f for f in r["qa"] if f[0] != "INFO"], r["qa"]
+    assert s["n0"][0].shape_type == 6 and "icon1" in s, "card, icon and label form one group"
+    assert d.nodes["n0"]["acc"] != d.nodes["n1"]["acc"], "an icon takes the colour of its stage"
+    assert {x.text_frame.text for x in s["layer0"]} == {"One", "Two\nlines"}, "one label is one text"
+    said = [x.text_frame.text for n in ("n0", "n1") for x in walk([s[n][0]]) if x.has_text_frame and x.text_frame.text]
+    assert sorted(said) == ["One", "Two\nlines"], f"each label once: {said}"
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    cards = {x.shape_id for x in s["layer0"]}
+    ends = {int(e.get("id")) for t in ("stCxn", "endCxn") for e in s["arrow n0->n1"][0]._element.iter(ns + t)}
+    assert len(ends) == 2 and ends <= cards, "arrows are glued to the cards"
+    d, _, s = draw("ieee")
+    fills = {C.to_hex(p.get_facecolor()) for p in d.ax.patches if p.get_gid() and "arrow" not in p.get_gid()}
+    assert d.level == "light" and "icon1" in s
+    assert all(max(v) - min(v) < 8 for v in (bytes.fromhex(f[1:]) for f in fills)), f"greys only: {fills}"
+    for venue, level in (("nature", "auto"), ("neurips", None)):
+        d, _, s = draw(venue, level)
+        assert d.level is None and "icon1" not in s and s["n0"][0].text_frame.text == "One", "a plain box"
+    assert draw("nature", "light")[0].level == "light", "an explicit level wins"
+    _, r, _ = draw("neurips", icons=list(ICONS))
+    assert [f for f in r["qa"] if f[1] == "Q15-icons"], "too many icons"
+    for bad in (lambda: fs.Diagram(illustrate="max"), lambda: fs.Diagram().icon("x", (0, 0), "unicorn")):
+        try:
+            bad()
+            raise SystemError
+        except ValueError:
+            pass
+
+
+class Live:
+    """A running live view, called the way its page calls it."""
+
+    def __init__(self, *targets, **kw):
+        from figstudio import live
+        self.session, self.server, self.url = live.start(list(targets), port=0, **kw)
+        self.root, self.token = self.url.split("/?t=")
+
+    def __enter__(self):
+        self.doc = self("/doc")
+        return self
+
+    def __exit__(self, *a):
+        self.session.stop.set()
+        self.server.shutdown()
+        self.server.server_close()
+
+    def __call__(self, path, body=None, **headers):
+        import json
+        import urllib.request
+        h = {"X-Figstudio-Token": self.token, "Content-Type": "application/json", **headers}
+        req = urllib.request.Request(self.root + path + "?f=0", None if body is None else json.dumps(body).encode(), h)
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=60) as r:
+            return json.load(r)
+
+    def edit(self, op, *names, **kw):
+        ids = [int(i) for i, n in self.doc["nodes"].items() if n["name"] in names]
+        assert ids or not names, names
+        self.doc = self("/edit", dict(op=op, ids=ids, rev=self.doc["rev"], **kw))
+        return self.doc
+
+    def node(self, name):
+        return next(n for n in self.doc["nodes"].values() if n["name"] == name)
+
+    def refuses(self, code, call, *a, **kw):
+        import json
+        import urllib.error
+        try:
+            call(*a, **kw)
+        except urllib.error.HTTPError as e:
+            assert e.code == code, (e.code, e.read())
+            return json.loads(e.read()).get("error", "")
+        raise AssertionError("not refused")
+
+    def until(self, check, seconds=30):
+        import time
+        end = time.time() + seconds
+        while time.time() < end:
+            if check(self("/state")):
+                self.doc = self("/doc")
+                return
+            time.sleep(0.1)
+        raise AssertionError("timed out")
+
+
+def live_shapes(path):
+    from pptx import Presentation
+    return {s.name: s for s in walk(Presentation(path).slides[0].shapes)}
+
+
+@test
+def live_edits_a_diagram():
+    fs.apply("neurips")
+    d = fs.Diagram(venue="neurips", span="single")
+    d.box("enc", (0, 0), "Encoder", kind="model")
+    d.box("dec", (2.4, 0), "Decoder")
+    d.box("out", (2.4, -1.5), "Output")
+    d.arrow("enc", "dec", "z")
+    d.arrow("dec", "out")
+    d.draw()
+    fs.save(d.fig, f"{TMP}/lv1/diag", quiet=True)
+    p = f"{TMP}/lv1/diag.pptx"
+    a, before = live_shapes(p), sha(p)
+    with Live(p) as v:
+        assert v.doc["diagram"] and not v.doc["stale"] and v.doc["svg"].count('id="fs') > 3
+        assert sha(p) == before, "looking at a slide must not change it"
+        v.edit("move", "enc", dx=-6, dy=20)
+        b = live_shapes(p)
+        assert abs(b["enc"].top - a["enc"].top - 20 * 12700) < 20 and b["dec"].top == a["dec"].top
+        w, w0 = b["arrow enc->dec"], a["arrow enc->dec"]
+        assert abs(w.height - w0.height - 20 * 12700) < 200 and abs(w.width - w0.width - 6 * 12700) < 200
+        assert b["arrow dec->out"].top == a["arrow dec->out"].top
+        assert "stCxn" in open_slide_xml(p) and v.doc["stale"]
+        assert "follow" in v.refuses(409, v.edit, "move", "arrow enc->dec", dx=5, dy=5)
+        v.edit("text", "enc", text="A <b> & c")
+        assert live_shapes(p)["enc"].text_frame.text == "A <b> & c"
+        v.edit("undo")
+        v.edit("undo")
+        assert live_shapes(p)["enc"].top == a["enc"].top and sha(p) == before and not v.doc["stale"]
+        v.edit("redo")
+        assert live_shapes(p)["enc"].top == b["enc"].top and v.doc["redo"] == 1
+        v.edit("delete", "out")
+        assert "out" not in live_shapes(p)
+    assert os.path.isdir(f"{TMP}/lv1/.figstudio-history"), "the first edit keeps a copy"
+
+
+@test
+def live_restyles_a_chart_and_keeps_data_in_place():
+    def draw(v):
+        fig, ax = fs.figure(preset="ieee")
+        R.bars(ax, ["a", "b"], {"Base": [1, v], "Ours": [2, 1]})
+        ax.legend()
+        fs.save(fig, f"{TMP}/lv2/fig", quiet=True)
+    draw(2)
+    p, pdf = f"{TMP}/lv2/fig.pptx", f"{TMP}/lv2/fig.pdf"
+    old_pdf = sha(pdf)
+    with Live(p) as v:
+        assert not v.doc["diagram"]
+        bar = next(n["name"] for n in v.doc["nodes"].values() if n["name"].startswith("Bar: Base"))
+        assert "data" in v.refuses(409, v.edit, "move", bar, dx=0, dy=-10)
+        fill = v.node(bar)["fill"]
+        count = sum(n.get("fill") == fill for n in v.doc["nodes"].values())
+        for c in ("#112233", "#CC5500"):  # dragging in the colour picker is one step for undo
+            v.edit("color", bar, target="fill", value=c, everywhere=True, key="c")
+        assert v.doc["undo"] == 1 and count >= 3
+        assert sum(n.get("fill") == "#CC5500" for n in v.doc["nodes"].values()) == count
+        v.edit("color", bar, target="line", value="#0000AA", everywhere=True)  # white edges are not a series colour
+        blue = [n["name"] for n in v.doc["nodes"].values() if "#0000AA" in (n.get("fill"), n.get("line"), n.get("color"))]
+        assert len(blue) == 2 and all(n.startswith("Bar: Base") for n in blue), blue
+        v.edit("move", "Legend", dx=-8, dy=6)
+        label = next(n["name"] for n in v.doc["nodes"].values() if n.get("text") == "a")
+        v.edit("font", label, size=9, bold=True)
+        assert v.node(label)["size"] == 9 and v.node(label)["bold"]
+        assert sha(pdf) == old_pdf
+        v.doc = v("/sync", {})
+        assert sha(pdf) != old_pdf and not v.doc["stale"]
+        legend = live_shapes(p)["Legend"].left
+    draw(3)
+    with Live(p) as v:  # the edits survive new data
+        assert sum(n.get("fill") == "#CC5500" for n in v.doc["nodes"].values()) == count
+        assert v.node(label)["bold"] and abs(live_shapes(p)["Legend"].left - legend) < 12700
+
+
+@test
+def live_follows_the_file_and_the_script():
+    code = (f"import figstudio as fs\nfig, ax = fs.figure(preset='ieee')\nax.plot([0, 1], [0, 1])\n"
+            f"ax.set_xlabel('%s')\nfs.save(fig, r'{TMP}/lv3/fig')\n")
+    os.makedirs(f"{TMP}/lv3")
+    script, p = f"{TMP}/lv3/make.py", f"{TMP}/lv3/fig.pptx"
+
+    def write(text):
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(text)
+    write(code % "first")
+    exec(compile(code % "first", script, "exec"), {})
+    from pptx import Presentation
+
+    def retype(old, new):
+        pr = Presentation(p)
+        next(r for s in walk(pr.slides[0].shapes) if s.has_text_frame for q in s.text_frame.paragraphs
+             for r in q.runs if r.text == old).text = new
+        pr.save(p)
+    texts = lambda v: [n.get("text") for n in v.doc["nodes"].values()]
+    with Live(p, script=script) as v:
+        rev = v.doc["rev"]
+        retype("first", "by hand")
+        v.until(lambda s: s["rev"] != rev)
+        assert "by hand" in texts(v)
+        assert "just changed" in v.refuses(409, v, "/edit", dict(op="undo", rev=rev))
+        lock = f"{TMP}/lv3/~$fig.pptx"
+        open(lock, "w").close()
+        label = next(n["name"] for n in v.doc["nodes"].values() if n.get("text") == "by hand")
+        assert "PowerPoint" in v.refuses(409, v.edit, "font", label, bold=True)
+        os.remove(lock)
+        write("raise SystemExit('boom')\n")
+        v.until(lambda s: s["failed"])
+        assert "boom" in v.doc["log"] and "by hand" in texts(v)
+        rev = v.doc["rev"]
+        write(code % "second")
+        v.until(lambda s: s["rev"] != rev and not s["running"])
+        assert not v.doc["failed"] and "second" in texts(v)
+
+
+@test
+def live_view_is_private():
+    import urllib.request
+    fig, ax = fs.figure(preset="ieee")
+    ax.plot([0, 1], [0, 1])
+    fs.save(fig, f"{TMP}/lv4/fig", quiet=True)
+    p = f"{TMP}/lv4/fig.pptx"
+    before = sha(p)
+    with Live(p) as v:
+        assert v.server.server_address[0] == "127.0.0.1"
+        assert "token" in v.refuses(403, v, "/doc", **{"X-Figstudio-Token": "guess"})
+        v.refuses(403, v, "/state", Host="evil.example:80")
+        v.refuses(400, v, "/edit", dict(op="undo"), **{"Content-Type": "text/plain"})
+        rev = v.doc["rev"]
+        for bad in (dict(op="move", ids=[0], dx=float("nan"), dy=0), dict(op="move", ids=["0"], dx=1, dy=1), dict(op="exec", ids=[0]),
+                    dict(op="move", ids=[10 ** 6], dx=1, dy=1), dict(op="color", ids=[0], target="fill", value="red;")):
+            try:
+                v("/edit", dict(bad, rev=rev))
+                raise AssertionError(bad)
+            except urllib.error.HTTPError as e:
+                assert e.code in (400, 409), (bad, e.code)
+        assert sha(p) == before
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(v.url) as r:
+            page, policy = r.read().decode(), r.headers["Content-Security-Policy"]
+        assert "__NONCE__" not in page and "default-src 'none'" in policy
+
+
 failed = [n for n, e in results if e]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed" + (f"; failed: {', '.join(failed)}" if failed else ""))
 shutil.rmtree(TMP, ignore_errors=True)

@@ -112,6 +112,30 @@ def cmd_refs(a):
     return 0
 
 
+def cmd_live(a):
+    from . import live
+    try:
+        session, server, url = live.start(a.targets, a.script, a.watch, a.port, a.idle, a.slide - 1)
+    except (OSError, live.Refused) as e:
+        print(f"cannot open: {e}")
+        return 1
+    print(f"live view: {url}")
+    print("In VS Code: Cmd/Ctrl+Shift+P, 'Simple Browser: Show', paste the address. Stop with Ctrl+C"
+          + (f" (stops by itself after {a.idle:g} min without a viewer)." if a.idle else "."), flush=True)
+    if a.open:
+        import webbrowser
+        webbrowser.open(url)
+    try:
+        session.stop.wait()
+    except KeyboardInterrupt:
+        pass
+    server.shutdown()
+    for f in session.figures:
+        if f.stale:
+            print(f"{f.path} has edits that are not in the pdf/png/svg yet: figstudio sync {f.path}")
+    return 0
+
+
 def cmd_doctor(a):
     import platform
     ok = True
@@ -190,6 +214,15 @@ def main(argv=None):
     s.add_argument("--fetch", metavar="DIR", help="also download the figures found into DIR, for viewing")
     s.add_argument("--refresh", action="store_true", help="download the index again")
     s.set_defaults(f=cmd_refs)
+    s = sub.add_parser("live", help="show a slide in the browser or editor, edit it there and follow PowerPoint edits")
+    s.add_argument("targets", nargs="+")
+    s.add_argument("--script", help="plotting script to run again whenever it is saved")
+    s.add_argument("--watch", nargs="+", default=[], metavar="FILE", help="more files (data) that trigger the script")
+    s.add_argument("--open", action="store_true", help="open the page in the default browser")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--slide", type=int, default=1, help="slide number (default 1)")
+    s.add_argument("--idle", type=float, default=30, help="stop after this many minutes without a viewer (0: never)")
+    s.set_defaults(f=cmd_live)
     s = sub.add_parser("manifest", help="print a figure's manifest")
     s.add_argument("target")
     s.set_defaults(f=cmd_manifest)

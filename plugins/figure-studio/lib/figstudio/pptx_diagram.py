@@ -109,6 +109,10 @@ def restructure(tree, meta, node_cls):
             for part in shapes:
                 if info and part.get("name") == "layer0":
                     part["outline"] = info["kind"]
+            if info and info.get("composite") and texts:  # the label belongs to the box, so it is retyped as one text
+                n.children = [dict(c, kind="node", shape=c, lid=None, texts=texts, box=info["box"])
+                              if isinstance(c, dict) and c.get("name") == "layer0" else c
+                              for c in n.children if not all(x["type"] == "text" for x in leaves(c))]
             out.append(n)
             return
         for c in n.children:

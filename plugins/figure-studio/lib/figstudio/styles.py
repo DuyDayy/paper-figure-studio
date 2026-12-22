@@ -40,6 +40,12 @@ VENUES = {
     "poster-a0-landscape": (46.8, 46.8, "A0 landscape, 1189 mm wide"),
 }
 
+# How much illustration (icons, pastel stages) a method figure can carry at each venue. Nature's figure guide asks
+# to remove superfluous icons and use words instead; Science, Cell and PNAS follow by analogy, the rest is judgement.
+ILLUSTRATION = {**dict.fromkeys(("neurips", "iclr", "icml", "acl", "cvpr", "slide-16x9", "poster-a0", "poster-a0-landscape"), "full"),
+                **dict.fromkeys(("nature", "science", "cell", "pnas"), "none")}  # any other venue: "light"
+MAX_ICONS = {"full": 8, "light": 5}
+
 # TrueType first: .ttc collections (macOS Helvetica/Times) break glyph loading and Type 42 embedding.
 SERIF = ["Times New Roman", "Nimbus Roman", "TeX Gyre Termes", "Liberation Serif", "Times", "DejaVu Serif"]
 SANS = ["Arial", "Liberation Sans", "Nimbus Sans", "Helvetica", "DejaVu Sans"]

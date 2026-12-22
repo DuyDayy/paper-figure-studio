@@ -357,12 +357,16 @@ def _text(txBody, theme, style_font_color, xf):
 
 
 def walk(slide):
-    """Yield primitives (dicts) in z-order with absolute slide coordinates (EMU)."""
+    """Yield primitives (dicts) in z-order with absolute slide coordinates (EMU).
+
+    "els" holds the XML elements from the outermost group down to the shape itself.
+    """
     theme = theme_colors(slide)
     rels = slide.part.rels
 
-    def rec(container, M, path):
+    def rec(container, M, path, up):
         for el in container:
+            els = up + (el,)
             tag = el.tag.split("}")[1]
             nv = el.find(".//p:cNvPr", NS)
             name = nv.get("name", "") if nv is not None else ""
@@ -379,7 +383,7 @@ def walk(slide):
                     if x["rot"]:
                         inner = Affine.rotate(x["rot"], cx, cy) @ inner
                     G = M @ inner
-                yield from rec(el, G, path + [name])
+                yield from rec(el, G, path + [name], els)
             elif tag in ("sp", "cxnSp"):
                 spPr = el.find("p:spPr", NS)
                 style = el.find("p:style", NS)
@@ -395,7 +399,7 @@ def walk(slide):
                 line = _line(spPr, style, theme, is_line_shape=is_line)
                 font_ref = style.find("a:fontRef", NS) if style is not None else None
                 font_color = parse_color(font_ref, theme) if font_ref is not None else None
-                prim = dict(kind="shape", name=name, group=path, prst=prst, fill=fill, line=line,
+                prim = dict(kind="shape", name=name, group=path, els=els, prst=prst, fill=fill, line=line,
                             box=box.m.tolist(), w=x["cx"], h=x["cy"])
                 if geom_c is not None:
                     prim["paths"] = [dict(p, cmds=[(op, [(px / p["w"], py / p["h"]) for px, py in pts])
@@ -409,7 +413,7 @@ def walk(slide):
                     yield prim
                 txt = _text(el.find("p:txBody", NS), theme, font_color, x)
                 if txt:
-                    yield dict(kind="text", name=name, group=path, box=box.m.tolist(), w=x["cx"], h=x["cy"],
+                    yield dict(kind="text", name=name, group=path, els=els, box=box.m.tolist(), w=x["cx"], h=x["cy"],
                                angle=box.angle(), **txt)
             elif tag == "pic":
                 x = _xfrm(el.find("p:spPr/a:xfrm", NS))
@@ -418,17 +422,17 @@ def walk(slide):
                     continue
                 rid = blip.get("{%s}embed" % R)
                 blob = rels[rid].target_part.blob if rid in rels else b""
-                yield dict(kind="image", name=name, group=path, box=(M @ _box_affine(x)).m.tolist(),
+                yield dict(kind="image", name=name, group=path, els=els, box=(M @ _box_affine(x)).m.tolist(),
                            w=x["cx"], h=x["cy"], sha=hashlib.sha1(blob).hexdigest(), blob=blob)
             elif tag == "graphicFrame":
                 x = _xfrm(el.find("p:xfrm", NS))
                 tbl = el.find(".//a:tbl", NS)
                 if x is None or tbl is None:
                     continue
-                yield dict(kind="table", name=name, group=path, box=(M @ _box_affine(x)).m.tolist(),
+                yield dict(kind="table", name=name, group=path, els=els, box=(M @ _box_affine(x)).m.tolist(),
                            w=x["cx"], h=x["cy"], **_table(tbl, theme))
 
-    yield from rec(slide.shapes._spTree, Affine(), [])
+    yield from rec(slide.shapes._spTree, Affine(), [], ())
 
 
 def _table(tbl, theme):
@@ -464,7 +468,7 @@ def _round(o):
     if isinstance(o, float):
         return round(o, 3)
     if isinstance(o, dict):
-        return {k: _round(v) for k, v in sorted(o.items()) if k not in ("name", "group", "blob")}
+        return {k: _round(v) for k, v in sorted(o.items()) if k not in ("name", "group", "blob", "els")}
     if isinstance(o, (list, tuple)):
         return [_round(v) for v in o]
     return o

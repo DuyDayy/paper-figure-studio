@@ -46,6 +46,35 @@ figstudio sync figures/fig2.pptx     # apply edits to pdf/png/svg
   and marks the figure as hand-edited.
 - `.tex`/`.pgf` exports are not regenerated from slides; the manifest lists them as stale.
 
+## Live view
+
+```bash
+figstudio live figures/fig2.pptx [more.pptx ...] [--script make_fig2.py] [--watch data.csv] [--open]
+```
+
+Prints an address such as `http://127.0.0.1:8765/?t=...`. The page shows the slide as the
+built-in renderer draws it and saves every edit to the `.pptx`.
+
+| On the page | Effect |
+|---|---|
+| click, Shift-click, double-click | pick a unit (diagram box, legend, label), add to the selection, pick one part of a group |
+| drag, arrow keys (Shift: 5 pt) | move; boxes line up with each other (Alt: off), Shift keeps the direction |
+| panel on the right | text, fill, line and text colour, line width, font size, bold, italic, delete |
+| "Change this colour everywhere" | recolours the marks, the legend entry and labels of a series together (white, grey and black: only the marks of that series) |
+| Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z, Esc | undo, redo, select the enclosing group |
+| Update PDF, PNG, SVG | same as `figstudio sync` |
+
+- Bars, points, curves and axes cannot be moved, because their position is the data; restyle
+  them here or change the script. Arrows follow the boxes they are glued to.
+- The first edit copies the slide to `.figstudio-history/`. Undo covers the edits made on the
+  page and is cleared when another program saves the file.
+- While PowerPoint or LibreOffice has the file open, the page only follows it. PowerPoint does
+  not reload a file that changed on disk, so close it there before editing on the page.
+- With `--script`, saving the script or a `--watch` file runs the script again; manual edits are
+  replayed as described below, and errors and `SKIPPED` edits are shown on the page.
+- The server listens on 127.0.0.1 only and refuses requests without the key in the address.
+  It stops with Ctrl+C or after 30 minutes without a viewer (`--idle`).
+
 ## When the data change after manual edits
 
 Run the figure script again. `save()` compares three slides (the one the script drew last

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 (2026-12-22)
+
+- **`figstudio live fig2.pptx` shows the slide in VS Code or a browser and edits it there.**
+  Drag labels, the legend and diagram boxes (glued arrows follow), retype text, change colours,
+  line widths and fonts, delete, undo and redo. Every edit is written to the `.pptx` at once.
+- The page follows the file: a save in PowerPoint shows up within a second, and with
+  `--script make_fig2.py` the figure is redrawn whenever the script is saved.
+- Marks that encode data can be restyled but not moved, as in the round trip.
+- The page is served on this computer only (127.0.0.1) and needs the address with its key.
+- **Illustrated method figures, as much as the venue bears.** `Diagram(illustrate="auto")` and
+  `icon()` with 18 icons drawn as editable shapes: colour and pastel stages for ML conferences, grey
+  line icons for IEEE and ACM, plain boxes for Nature, Science, Cell and PNAS. Off unless asked for;
+  inspired by the examples of [AutoFigure-Edit](https://github.com/ResearAI/AutoFigure-Edit).
+- In PowerPoint, the label of a box with a badge or a stack is now part of the box, also when it has
+  several lines. A label retyped by hand under 0.3.0 is reported as `SKIPPED` on the next run.
+- QA warns when a figure has more icons than its venue bears (`Q15-icons`).
+
 ## 0.3.0 (2026-12-22)
 
 - **New optional look, `anchor`** (`anchor-journal` with smaller type): navy for the proposed

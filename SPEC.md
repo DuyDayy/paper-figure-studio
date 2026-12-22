@@ -35,6 +35,7 @@ paper-figure-studio/                 (GitHub repo = plugin marketplace)
 │   │   ├── core.py                  figure(), panel_labels(), direct_labels(), save(), slides()
 │   │   ├── recipes.py               one function per chart type
 │   │   ├── diagram.py               nodes, edges, groups (drawn with matplotlib)
+│   │   ├── icons.py                 line icons for illustrated diagrams
 │   │   ├── table.py                 booktabs LaTeX, Markdown, native PPTX table
 │   │   ├── pptx_backend.py          matplotlib renderer -> PPTX DrawingML shapes, grouped and named
 │   │   ├── pptx_model.py            PPTX -> drawable primitives; visible-content fingerprint
@@ -43,8 +44,9 @@ paper-figure-studio/                 (GitHub repo = plugin marketplace)
 │   │   ├── pptx_diagram.py          diagram nodes as single shapes, arrows as glued connectors
 │   │   ├── merge.py                 replay manual slide edits on a newly drawn slide
 │   │   ├── sync.py                  manifest, status, sync
+│   │   ├── live.py, live.html       local page that shows and edits the slide
 │   │   ├── qa.py                    QA gate (G8)
-│   │   └── cli.py                   figstudio sync | status | render | palettes | venues | presets | table | doctor
+│   │   └── cli.py                   figstudio sync | status | live | render | palettes | venues | presets | table | doctor
 │   ├── skills/figure-studio/
 │   │   ├── SKILL.md                 workflow: intent -> type -> style -> draw -> QA -> export -> sync
 │   │   ├── references/              chart-chooser, styles-venues, color-typography, diagrams,

@@ -1,6 +1,6 @@
 ---
 name: figure-studio
-description: Make publication-quality figures for papers in any field (ML/NLP/CV, systems, software engineering, HCI, biology, medicine, physics, chemistry, economics, social science) and export them as PDF/SVG/PNG plus an editable PowerPoint copy whose shapes can be restyled by hand and synced back. Covers choosing the right chart for the message, venue sizes (Nature, Science, Cell, IEEE, ACM, NeurIPS, ICML, ACL, CVPR, LNCS...), style presets, palettes scored for colour vision, fonts and typography, multi-panel layout, method/pipeline/architecture diagrams, booktabs tables, pgfplots/TikZ export, conference posters and slides, and a QA gate. Use it whenever the user wants to plot, draw, redraw, restyle, beautify or check a figure, chart, plot, graph, diagram, schematic or results table for a paper, thesis, poster or talk, or mentions "vẽ hình", "vẽ biểu đồ", "hình cho paper", "sơ đồ phương pháp", "chỉnh hình trong PowerPoint", "xuất pptx", even if they only paste data and say "make this look good".
+description: Make publication-quality figures for papers in any field (ML/NLP/CV, systems, software engineering, HCI, biology, medicine, physics, chemistry, economics, social science) and export them as PDF/SVG/PNG plus an editable PowerPoint copy whose shapes can be restyled by hand (in PowerPoint, or live in VS Code or a browser) and synced back. Covers choosing the right chart for the message, venue sizes (Nature, Science, Cell, IEEE, ACM, NeurIPS, ICML, ACL, CVPR, LNCS...), style presets, palettes scored for colour vision, fonts and typography, multi-panel layout, method/pipeline/architecture diagrams, booktabs tables, pgfplots/TikZ export, conference posters and slides, and a QA gate. Use it whenever the user wants to plot, draw, redraw, restyle, beautify or check a figure, chart, plot, graph, diagram, schematic or results table for a paper, thesis, poster or talk, or mentions "vẽ hình", "vẽ biểu đồ", "hình cho paper", "sơ đồ phương pháp", "chỉnh hình trong PowerPoint", "xem hình trực tiếp", "xuất pptx", even if they only paste data and say "make this look good".
 ---
 
 # Figure Studio
@@ -46,6 +46,13 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    script again: `save()` replays the manual edits on the new figure. Pass its "SKIPPED"
    lines on to the user, because those edits are not in the new figure (details:
    `references/pptx-roundtrip.md`).
+9. **When the user wants to see or adjust the figure live** ("show it here", "let me edit it",
+   "xem trực tiếp", "chỉnh trực tiếp"): start `figstudio live fig2.pptx --script make_fig2.py`
+   as a background command, read the address from its output and give it to the user. In VS Code
+   they open it with Cmd/Ctrl+Shift+P, "Simple Browser: Show". Their edits land in the `.pptx`,
+   so run `figstudio status` before you change that figure again, change it through the script
+   (never by rewriting the slide), and run `figstudio sync` when they are done. Stop the command
+   you started once they have finished; it also stops by itself after 30 minutes without a viewer.
 
 ## Optional look: `anchor`
 
@@ -74,6 +81,15 @@ look, and what to keep when writing plain matplotlib:
 
 Two habits of the figures it is modelled on are deliberately not copied: bars that start
 above zero (QA `Q14-baseline`) and very wide canvases whose text shrinks below 5 pt in print.
+
+## Illustrated method figures: only where the venue suits them
+
+`fs.Diagram(venue=..., illustrate="auto")` with `d.icon(...)` gives icon cards on pastel stages for ML,
+NLP and vision conferences, a grey and sparing version for IEEE, ACM and similar, and plain boxes for
+Nature, Science, Cell and PNAS. Use it for the overview figure of a paper about agents, tools,
+retrieval or people, or when the user asks for an illustrated or "AutoFigure" look; leave it off for
+theory, network architectures and charts, and when the paper's other figures are plain. Keep to
+3 to 6 icons. Details: `references/diagrams.md`.
 
 ## Script template
 
@@ -140,6 +156,7 @@ tick labels not crowded; numbers formatted with sensible precision.
 | `figstudio run script.py [args]` | run a figure script with figstudio importable |
 | `figstudio status fig.pptx` | was the PowerPoint copy edited since saving? which shapes? |
 | `figstudio sync fig.pptx` | redraw pdf/png/svg from an edited slide; keep files when unchanged |
+| `figstudio live fig.pptx [--script s.py] [--watch data.csv]` | show and edit the slide in VS Code or a browser; follow PowerPoint saves and script changes |
 | `figstudio render any.pptx` | draw any slide to pdf/png/svg without PowerPoint |
 | `figstudio palettes [--check HEX ...]` | palette list with colour-vision scores, or test your colours |
 | `figstudio venues` / `figstudio presets` | widths per venue / style presets |
