@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-22)
 
 - **`figstudio live fig2.pptx` shows the slide in VS Code or a browser and edits it there.**
   Drag labels, the legend and diagram boxes (glued arrows follow), retype text, change colours,
