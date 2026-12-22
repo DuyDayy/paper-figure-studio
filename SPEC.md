@@ -43,8 +43,9 @@ paper-figure-studio/                 (GitHub repo = plugin marketplace)
 │   │   ├── pptx_diagram.py          diagram nodes as single shapes, arrows as glued connectors
 │   │   ├── merge.py                 replay manual slide edits on a newly drawn slide
 │   │   ├── sync.py                  manifest, status, sync
+│   │   ├── live.py, live.html       local page that shows and edits the slide
 │   │   ├── qa.py                    QA gate (G8)
-│   │   └── cli.py                   figstudio sync | status | render | palettes | venues | presets | table | doctor
+│   │   └── cli.py                   figstudio sync | status | live | render | palettes | venues | presets | table | doctor
 │   ├── skills/figure-studio/
 │   │   ├── SKILL.md                 workflow: intent -> type -> style -> draw -> QA -> export -> sync
 │   │   ├── references/              chart-chooser, styles-venues, color-typography, diagrams,

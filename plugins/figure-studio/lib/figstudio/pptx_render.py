@@ -262,37 +262,64 @@ def _draw_table(ax, prim, z, meas):
         y += row["h"]
 
 
+def _figure(slide, size_emu, background=None, tag=False):
+    """The slide as a matplotlib figure. tag: name the artists of the k-th primitive "fs<k>-<n>"."""
+    import matplotlib.pyplot as plt
+    W, H = size_emu
+    meas = _Measure()
+    fig = plt.figure(figsize=(W / 914400, H / 914400))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, W)
+    ax.set_ylim(H, 0)
+    ax.set_axis_off()
+    if background is not None:
+        fig.patch.set_facecolor(background)
+    prims = list(pm.walk(slide))
+    for k, prim in enumerate(prims):
+        z = 1 + k * 0.001
+        first = len(ax._children)
+        if prim["kind"] == "shape":
+            _draw_shape(ax, prim, z)
+        elif prim["kind"] == "text":
+            _draw_text(ax, prim, z, meas)
+        elif prim["kind"] == "image":
+            _draw_image(ax, prim, z)
+        elif prim["kind"] == "table":
+            _draw_table(ax, prim, z, meas)
+        if tag:
+            for n, artist in enumerate(ax._children[first:]):
+                artist.set_gid(f"fs{k}-{n}")
+    return fig, prims
+
+
+RC = {"pdf.fonttype": 42, "svg.fonttype": "none", "figure.constrained_layout.use": False,
+      "savefig.bbox": "standard", "savefig.pad_inches": 0}
+
+
 def render_slide(slide, size_emu, out_paths, dpi=600, background=None):
     """Draw one slide (python-pptx Slide) into the given output files (.pdf/.svg/.png)."""
     import matplotlib
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
-    W, H = size_emu
-    rc = {"pdf.fonttype": 42, "svg.fonttype": "none", "figure.constrained_layout.use": False,
-          "savefig.bbox": "standard", "savefig.pad_inches": 0}
-    meas = _Measure()
-    with matplotlib.rc_context(rc):
-        fig = plt.figure(figsize=(W / 914400, H / 914400))
-        ax = fig.add_axes([0, 0, 1, 1])
-        ax.set_xlim(0, W)
-        ax.set_ylim(H, 0)
-        ax.set_axis_off()
-        if background is not None:
-            fig.patch.set_facecolor(background)
-        for k, prim in enumerate(pm.walk(slide)):
-            z = 1 + k * 0.001
-            if prim["kind"] == "shape":
-                _draw_shape(ax, prim, z)
-            elif prim["kind"] == "text":
-                _draw_text(ax, prim, z, meas)
-            elif prim["kind"] == "image":
-                _draw_image(ax, prim, z)
-            elif prim["kind"] == "table":
-                _draw_table(ax, prim, z, meas)
+    with matplotlib.rc_context(RC):
+        fig, _ = _figure(slide, size_emu, background)
         for p in out_paths:
             fig.savefig(p, dpi=dpi, transparent=background is None and str(p).endswith(".png") and False)
         plt.close(fig)
     return out_paths
+
+
+def render_tagged_svg(slide, size_emu, dpi=200):
+    """(svg text, primitives); the drawing of primitive k has the ids fs<k>-0, fs<k>-1, ..."""
+    import matplotlib
+    matplotlib.use("Agg", force=False)
+    import matplotlib.pyplot as plt
+    with matplotlib.rc_context({**RC, "image.composite_image": False}):
+        fig, prims = _figure(slide, size_emu, tag=True)
+        buf = io.StringIO()
+        fig.savefig(buf, format="svg", dpi=dpi)
+        plt.close(fig)
+    return buf.getvalue(), prims
 
 
 def render_pptx(pptx_path, out_base, formats=("pdf", "png", "svg"), slide_index=0, size_in=None, dpi=600):

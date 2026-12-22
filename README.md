@@ -29,6 +29,8 @@ Then ask in plain words, in any language:
 
 > I moved some labels in fig2.pptx. Update the PDF.
 
+> Show me fig2 live so I can adjust it myself.
+
 ## What it does
 
 - **Picks a chart for the message.** A chooser maps "what should the reader see?" and the
@@ -56,6 +58,7 @@ one by one as you would in Illustrator or Figma.
 ```bash
 figstudio status fig2.pptx   # was it edited, and which shapes changed?
 figstudio sync   fig2.pptx   # bring pdf/png/svg up to date
+figstudio live   fig2.pptx   # show it next to your editor and edit it there
 ```
 
 - Slide not edited: the original PDF, PNG and SVG stay byte for byte the same.
@@ -65,6 +68,24 @@ figstudio sync   fig2.pptx   # bring pdf/png/svg up to date
   Colours, text, moved labels and legends, deletions and added shapes are kept. Bars, points
   and curves always follow the new data, and the report lists any edit it could not keep.
 - In diagrams, arrows are glued to the boxes: move a box and its arrows follow.
+
+### Live view
+
+`figstudio live` prints a local address. Open it in a VS Code tab (Cmd/Ctrl+Shift+P, "Simple
+Browser: Show") or in any browser.
+
+![Live view](docs/live.png)
+
+- **Edit on the page.** Drag labels, the legend or diagram boxes, double-click text to retype it,
+  change colours, line widths and fonts, undo. Each edit is saved to the `.pptx` at once;
+  "Update PDF, PNG, SVG" redraws the other files.
+- **Or edit in PowerPoint.** The page follows every save there. While PowerPoint has the file
+  open, the page does not edit it, so the two cannot overwrite each other.
+- **Or edit the code.** `figstudio live fig2.pptx --script make_fig2.py` runs the script whenever
+  you save it and shows the new figure with your manual edits replayed.
+
+Bars, points and curves can be restyled but not moved, because their position is the data. The
+page is served on your computer only.
 
 Keep the small `.figstudio/` folder next to your figures (and commit it with them). It holds
 the slide as the script drew it, which is what tells your edits apart from new data.
