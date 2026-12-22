@@ -39,9 +39,10 @@ use) or any Python 3.10+ that already has them. Check with `figstudio doctor`.
    hand edits; `.tex` if pgfplots was requested) and summarise the QA result.
 8. **After the user edits the PowerPoint copy**: run `figstudio sync fig2.pptx`. Unchanged
    slides keep their files byte for byte; edited slides are redrawn into PDF/SVG/PNG and
-   the old files are backed up. Before re-running a script for a figure that was edited by
-   hand, run `figstudio status fig2.pptx`; `save()` writes `fig2.new.*` rather than
-   overwrite manual work (details: `references/pptx-roundtrip.md`).
+   the old files are backed up. When the data or the script change later, just run the
+   script again: `save()` replays the manual edits on the new figure. Pass its "SKIPPED"
+   lines on to the user, because those edits are not in the new figure (details:
+   `references/pptx-roundtrip.md`).
 
 ## Script template
 

@@ -11,6 +11,7 @@
 | `fig2.svg` | vector with real text (Illustrator, Inkscape, Figma) |
 | `fig2.pptx` | one slide at the figure's exact size, every element a native shape |
 | `fig2.figstudio.json` | manifest: slide fingerprint, output hashes, QA result, source script |
+| `.figstudio/fig2.base.pptx` | the slide as the script drew it; needed to tell manual edits from new data, so keep and commit it |
 | `fig2.tex` / `fig2.pgf` | only with `tikz=True` / `pgf=True` |
 
 ## What the PowerPoint slide contains
@@ -43,16 +44,39 @@ figstudio sync figures/fig2.pptx     # apply edits to pdf/png/svg
   ones are drawn from the slide: by LibreOffice for the PDF if it is installed, otherwise
   by figstudio's built-in renderer (all outputs). The manifest records the changed shapes
   and marks the figure as hand-edited.
-- From then on the slide is the source of truth. Running the figure script again writes
-  `fig2.new.*` and leaves the edited files alone; merge by hand or pass `force=True` to
-  `save()` to discard the edits.
 - `.tex`/`.pgf` exports are not regenerated from slides; the manifest lists them as stale.
+
+## When the data change after manual edits
+
+Run the figure script again. `save()` compares three slides (the one the script drew last
+time, the edited one, and the new one), replays the edits on the new slide and draws
+PDF/PNG/SVG from the result. The replaced files go to `.figstudio-history/`.
+
+| Edit | On the new figure |
+|---|---|
+| fill, line colour, width, dash, transparency; font, size, bold, italic | kept; new members of a series edited as a whole get the same style |
+| retyped text | kept, unless the script now writes a different text there (a changed number is never hidden behind an old one) |
+| moved text, legend, diagram box | kept |
+| moved or resized bar, point, curve | dropped when the data changed: its position is the data |
+| deleted shapes, added shapes and pictures | kept |
+
+The report prints one line per edit, `kept` or `SKIPPED` with the reason. Tell the user about
+the skipped ones. Added shapes keep their place on the slide, so an arrow pointing at a bar
+may need a nudge after the bar has moved: look at the new PNG.
+
+- Same data as before: nothing is redrawn and the files stay as they are.
+- `save(..., on_edit="new")` writes `fig2.new.*` and leaves the edited files alone. This also
+  happens when `.figstudio/` is missing (figures edited under version 0.1).
+- `save(..., force=True)` discards the edits.
 
 ## Editing tips
 
 - Change colours, fonts, line widths, text, positions; add arrows, callouts or icons —
   all are carried back. Keep the slide size unchanged.
-- Ungrouping is fine; grouping changes nothing visible.
+- Ungrouping is fine; grouping changes nothing visible. Keep the shape names, though: they
+  are how edits find their shape again when the data change.
+- Diagram arrows are connectors glued to the boxes, so they follow when a box is moved
+  (except `style="curve"`, which PowerPoint connectors cannot reproduce).
 - Keynote and Google Slides re-save files more aggressively; their output may count as an
   edit even when nothing changed. The redraw is then nearly identical to the original.
 - macOS Quick Look (the Finder preview) leaves out freeforms that sit inside a group and

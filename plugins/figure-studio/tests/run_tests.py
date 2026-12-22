@@ -156,8 +156,164 @@ def sync_redraws_edited_slide_and_protects_edits():
     r = fs.sync(f"{TMP}/d/fig.pptx")
     assert r["status"] == "edited" and sha(f"{TMP}/d/fig.pdf") != before
     assert os.path.isdir(r["backup"])
+    edited = sha(f"{TMP}/d/fig.pptx")
+    res = fs.save(sample_fig(), f"{TMP}/d/fig", quiet=True, on_edit="new")
+    assert res["base"].endswith("fig.new") and sha(f"{TMP}/d/fig.pptx") == edited, res["base"]
+    # figures saved by 0.1 have no pristine slide to merge from: the edited file is left alone
+    shutil.rmtree(f"{TMP}/d/.figstudio")
     res = fs.save(sample_fig(), f"{TMP}/d/fig", quiet=True)
-    assert res["base"].endswith("fig.new"), res["base"]
+    assert res["base"].endswith("fig.new") and sha(f"{TMP}/d/fig.pptx") == edited, res["base"]
+
+
+def edited_bars(path, values, cats=("MMLU", "GSM8K", "ARC"), **kw):
+    fig, ax = fs.figure(preset="neurips", aspect=0.5)
+    R.bars(ax, list(cats), {"Base": values[0], "Ours": values[1]}, ylabel="Accuracy (%)")
+    return fs.save(fig, path, quiet=True, **kw)
+
+
+def shapes_of(path):
+    from pptx import Presentation
+    out = {}
+    prs = Presentation(path)
+    for s in walk(prs.slides[0].shapes):
+        out.setdefault(s.name, []).append(s)
+    return prs, out
+
+
+def absolute(path, name):
+    from pptx import Presentation
+    from figstudio import merge
+    return next(x.box for x in merge.read(Presentation(path).slides[0])[0] if x.name == name)
+
+
+@test
+def manual_edits_survive_new_data():
+    """The three-way merge: restyle, move, delete, add by hand; then the numbers change."""
+    from pptx.dml.color import RGBColor
+    from pptx.util import Emu
+    import io
+    base = f"{TMP}/merge/fig"
+    edited_bars(base, [[62, 41, 70], [67, 63, 75]])
+    prs, s = shapes_of(base + ".pptx")
+    for k in range(3):
+        s[f"Bar: Ours [{k}]"][0].fill.solid()
+        s[f"Bar: Ours [{k}]"][0].fill.fore_color.rgb = RGBColor(0xAA, 0, 0xAA)
+    off = s["Legend"][0]._element.grpSpPr.xfrm.off  # what PowerPoint writes when a group is dragged
+    off.x, off.y = off.x + 254000, off.y + 127000
+    s["y label"][0].text_frame.paragraphs[0].runs[0].text = "Accuracy, %"
+    for g in s["grid lines"]:
+        g._element.getparent().remove(g._element)
+    note = prs.slides[0].shapes.add_textbox(Emu(3000000), Emu(300000), Emu(900000), Emu(200000))
+    note.name, note.text_frame.text = "My note", "best"
+    prs.slides[0].shapes.add_picture(io.BytesIO(open(base + ".png", "rb").read()), 0, 0, Emu(300000)).name = "Logo"
+    tall = s["Bar: Base [0]"][0]  # dragging a bar would falsify the data
+    tall.top, tall.height = tall.top - 200000, tall.height + 200000
+    prs.save(base + ".pptx")
+
+    r = edited_bars(base, [[62, 44, 71, 50], [69, 66, 78, 58]], ("MMLU", "GSM8K", "ARC", "MATH"))
+    edited_bars(f"{TMP}/merge/plain", [[62, 44, 71, 50], [69, 66, 78, 58]], ("MMLU", "GSM8K", "ARC", "MATH"))
+    prs, s = shapes_of(base + ".pptx")
+    _, plain = shapes_of(f"{TMP}/merge/plain.pptx")
+    for k in range(4):  # the fourth bar did not exist when the series was recoloured
+        assert str(s[f"Bar: Ours [{k}]"][0].fill.fore_color.rgb) == "AA00AA", k
+    for n in ("Bar: Base [0]", "Bar: Ours [1]", "Bar: Ours [3]"):  # bar heights are the new data, nothing else
+        assert absolute(base + ".pptx", n) == absolute(f"{TMP}/merge/plain.pptx", n), n
+    assert any("Bar: Base [0]" in t for t in r["merge"]["skipped"]) and len(r["merge"]["skipped"]) == 1, r["merge"]
+    dx = absolute(base + ".pptx", "Text: Ours")[0] - absolute(f"{TMP}/merge/plain.pptx", "Text: Ours")[0]
+    assert abs(dx - 254000) < 10, dx
+    assert s["y label"][0].text_frame.text == "Accuracy, %"
+    assert not any(n.startswith("grid line") for n in s) and "My note" in s and "Logo" in s
+    ids = [i.get("id") for i in prs.slides[0].shapes._spTree.iter() if i.tag.endswith("}cNvPr")]
+    assert len(ids) == len(set(ids)), "duplicate shape ids"
+    assert fs.status(base)[0] == "unchanged" and pptx_model and plain
+    # outputs show the merged slide, and running the same script again changes nothing
+    before = {e: sha(f"{base}.{e}") for e in ("pptx", "pdf", "png", "svg")}
+    assert "Accuracy, %" in open(base + ".svg", encoding="utf-8").read() and os.listdir(f"{TMP}/merge/.figstudio-history")
+    edited_bars(base, [[62, 44, 71, 50], [69, 66, 78, 58]], ("MMLU", "GSM8K", "ARC", "MATH"))
+    assert before == {e: sha(f"{base}.{e}") for e in before}
+    # a second round of new data keeps the first round's edits
+    edited_bars(base, [[60, 40, 70], [80, 81, 82]])
+    _, s = shapes_of(base + ".pptx")
+    assert str(s["Bar: Ours [2]"][0].fill.fore_color.rgb) == "AA00AA" and "My note" in s
+    # and force=True really starts afresh
+    edited_bars(base, [[60, 40, 70], [80, 81, 82]], force=True)
+    _, s = shapes_of(base + ".pptx")
+    assert "My note" not in s and any(n.startswith("grid line") for n in s)
+
+
+@test
+def edited_numbers_are_never_resurrected():
+    """A value label retyped by hand must not hide a number that has changed since."""
+    def chart(v, **kw):
+        fig, ax = fs.figure(preset="acm")
+        ax.bar([0, 1], v)
+        for k, x in enumerate(v):
+            ax.text(k, x, f"{x:.1f}", ha="center")
+        return fs.save(fig, f"{TMP}/nums/fig", quiet=True, **kw)
+    chart([61.2, 70.4])
+    prs, s = shapes_of(f"{TMP}/nums/fig.pptx")
+    s["Text: 61.2"][0].text_frame.paragraphs[0].runs[0].text = "61.2*"
+    s["Text: 70.4"][0].text_frame.paragraphs[0].runs[0].text = "70.4*"
+    prs.save(f"{TMP}/nums/fig.pptx")
+    r = chart([61.2, 74.9])
+    svg = open(f"{TMP}/nums/fig.svg", encoding="utf-8").read()
+    assert "61.2*" in svg and "74.9" in svg and "70.4" not in svg
+    assert any("74.9" in t for t in r["merge"]["skipped"]), r["merge"]
+
+
+def small_diagram(path, label="Encoder", **kw):
+    fs.apply("acl")
+    d = fs.Diagram(venue="acl", span="wide")
+    d.box("in", (0, 0), "Input", kind="io")
+    d.box("enc", (2.5, 0), label, kind="model")
+    d.box("db", (2.5, -1.5), "Index", kind="data")
+    d.box("out", (5, 0), "Output", kind="decision")
+    d.arrow("in", "enc", "x")
+    d.arrow("db", "enc")
+    d.arrow("enc", "out")
+    d.arrow("out", "enc", "retry", style="elbow", sides=("t", "t"))
+    return d.save(path, quiet=True, **kw)
+
+
+@test
+def diagram_arrows_are_glued_connectors():
+    small_diagram(f"{TMP}/glue/d")
+    prs, s = shapes_of(f"{TMP}/glue/d.pptx")
+    ids = {x.shape_id: x for v in s.values() for x in v}
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    cx = [x for v in s.values() for x in v if x._element.tag.endswith("cxnSp")]
+    assert len(cx) == 4
+    for c in cx:
+        a, b = (next(c._element.iter(ns + t)) for t in ("stCxn", "endCxn"))
+        src, dst = c.name.replace("arrow ", "").split("->")
+        assert ids[int(a.get("id"))].name == src and ids[int(b.get("id"))].name == dst, c.name
+    assert s["enc"][0].text_frame.text == "Encoder", "a node and its label must be one shape"
+
+
+@test
+def diagram_layout_edits_survive_relabelling():
+    p = f"{TMP}/dm/d"
+    small_diagram(p)
+    prs, s = shapes_of(p + ".pptx")
+    s["db"][0].left += 300000
+    s["enc"][0].text_frame.paragraphs[0].runs[0].font.italic = True
+    prs.save(p + ".pptx")
+    moved = absolute(p + ".pptx", "db")
+    small_diagram(p, "New encoder")
+    _, s = shapes_of(p + ".pptx")
+    assert max(abs(a - b) for a, b in zip(absolute(p + ".pptx", "db"), moved)) < 5
+    run = s["enc"][0].text_frame.paragraphs[0].runs[0]
+    assert run.text == "New encoder" and run.font.italic
+
+
+@test
+def preset_colours_are_distinguishable():
+    from figstudio import styles
+    for name, p in styles.PRESETS.items():
+        pal = palettes.get("okabe-ito" if p["palette"] == "highlight" else p["palette"])[:6]
+        for kind in (None, "deutan", "protan", "tritan"):
+            d, pair = C.min_pairwise(pal, kind)
+            assert d >= 8, (name, kind, d, [pal[i] for i in pair])
 
 
 @test
@@ -188,7 +344,7 @@ def every_command_runs():
     prs.save(base + ".pptx")
     code, out = run("sync", base + ".pptx", "--renderer", "builtin")
     assert not code and sha(base + ".pdf") != before, out
-    open(f"{TMP}/cli/t.csv", "w").write("Method,Acc\nA,1.0\nB,2.0\n")
+    open(f"{TMP}/cli/t.csv", "w", encoding="utf-8").write("Method,Acc\nA,1.0\nB,2.0\n")
     code, out = run("table", f"{TMP}/cli/t.csv")
     assert not code, out
 
@@ -335,7 +491,7 @@ def tikz_compiles_if_latex():
     fig, ax = fs.figure(preset="ieee")
     R.bars(ax, ["a", "b"], {"x": [1, 2], "y": [2, 1]}, err={"x": [0.1, 0.1], "y": [0.2, 0.2]})
     fs.save(fig, f"{TMP}/h/fig", quiet=True, tikz=True, formats=("pdf",))
-    with open(f"{TMP}/h/doc.tex", "w") as f:
+    with open(f"{TMP}/h/doc.tex", "w", encoding="utf-8") as f:
         f.write("\\documentclass{article}\\usepackage{pgfplots}\\pgfplotsset{compat=1.18}\\begin{document}"
                 "\\input{fig.tex}\\end{document}")
     r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "doc.tex"], cwd=f"{TMP}/h", capture_output=True)

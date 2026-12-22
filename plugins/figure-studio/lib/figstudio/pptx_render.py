@@ -53,16 +53,15 @@ class _Measure:
 
 def _dash(line):
     d = line.get("dash")
-    lw = max(line["w"], 0.1)
-    if not d:
+    if not d:  # matplotlib multiplies dash lengths by the line width itself
         return "solid"
     if d[0] == "cust":
         seq = []
         for on, off in d[1]:
-            seq += [on / 100000 * lw, off / 100000 * lw]
+            seq += [on / 100000, off / 100000]
         return (0, seq)
     seq = pm.DASHES.get(d[1], (4, 3))
-    return (0, [v * lw for v in seq])
+    return (0, list(seq))
 
 
 def _bez_path(cmds, M):
@@ -103,8 +102,8 @@ def _arrowhead(ax, tip, back, line, z):
     if n == 0:
         return
     v /= n
-    L = max(3.0 * line["w"], 3.0) * EMU_PT
-    W = L * 0.6
+    L = (3.5 * line["w"] if line.get("small_head") else max(3.0 * line["w"], 3.0)) * EMU_PT
+    W = L if line.get("small_head") else L * 0.6
     perp = np.array([-v[1], v[0]])
     base = np.asarray(tip) - v * L
     ax.add_patch(Polygon([tip, base + perp * W / 2, base - perp * W / 2], closed=True, lw=0,
@@ -123,6 +122,9 @@ def _draw_shape(ax, prim, z):
         if path is None:
             continue
         f = fill if (fill and p["fill"]) else None
+        if f is not None and p.get("shade"):
+            k = pm.SHADES[p["shade"]]
+            f = dict(f, rgb=tuple(v * (1 + k) if k < 0 else v + (1 - v) * k for v in f["rgb"]))
         s = line if (line and p["stroke"]) else None
         kw = dict(zorder=z, capstyle={"rnd": "round", "sq": "projecting"}.get(s["cap"], "butt") if s else "butt")
         if f is not None and f.get("patt"):

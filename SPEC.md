@@ -40,6 +40,8 @@ paper-figure-studio/                 (GitHub repo = plugin marketplace)
 │   │   ├── pptx_model.py            PPTX -> drawable primitives; visible-content fingerprint
 │   │   ├── pptx_render.py           primitives -> matplotlib -> PDF/SVG/PNG
 │   │   ├── tikz.py                  native pgfplots export
+│   │   ├── pptx_diagram.py          diagram nodes as single shapes, arrows as glued connectors
+│   │   ├── merge.py                 replay manual slide edits on a newly drawn slide
 │   │   ├── sync.py                  manifest, status, sync
 │   │   ├── qa.py                    QA gate (G8)
 │   │   └── cli.py                   figstudio sync | status | render | palettes | venues | presets | table | doctor
@@ -87,6 +89,7 @@ Venue widths come from the official templates (measured by compiling the class w
 - Export: a matplotlib renderer writes DrawingML: rectangles, ellipses, rounded rectangles and straight lines as native preset shapes; other paths as custom geometry with stroke, fill, alpha, dash and caps; markers, ticks and grid lines as groups of native shapes; text as text boxes (font, size, colour, rotation, alignment), math text as text where possible and as outlines otherwise; images as pictures; clip rectangles applied to polylines. Matplotlib artist groups become PPTX groups named `Panel a`, `x-axis` › `tick labels`, `Line: <label>`, `Legend`, diagram nodes by key, etc.; One figure per slide, slide size = figure size.
 - Manifest: `<name>.figstudio.json` stores the source script, preset, venue, size, output hashes, QA findings, and a fingerprint: SHA-256 of the slide's visible content (geometry, fills, strokes, text runs, images, z-order, rounded to 0.01 pt), so re-saving without edits does not count as a change.
 - Sync: `figstudio sync <name>` compares fingerprints. Unchanged → keep the code-rendered PDF/SVG/PNG. Changed → render the slide back to PDF/SVG/PNG (LibreOffice if installed for full fidelity; otherwise the built-in renderer for our shape subset and common preset shapes) and report which elements changed, so the change can also be copied back into the plotting code.
+- Merge: `save()` keeps the slide as drawn in `.figstudio/<name>.base.pptx`. When the slide was edited and the script draws something new, edits are found by comparing the edited slide with that reference and replayed on the new slide. Style, text formatting, moved annotations, deletions and additions are kept; positions of marks that encode data are not, and retyped text yields when the generated text changed. Anything not carried over is reported; the previous files are backed up.
 
 ## 8. QA gate
 
@@ -113,4 +116,6 @@ At the target print size: minimum font size (default 6 pt journals, 7 pt confere
 
 - Unit: PPTX writer produces valid files (re-open with python-pptx; shape and group counts match the artists); sync detects edits; QA catches seeded defects (tiny font, overlap, red/green pair).
 - Examples: every recipe renders in every preset without QA FAIL.
+- Merge: recoloured series, moved legend, retyped label, deleted grid, added shapes and a distorted bar, followed by new data.
+- CI on Linux, macOS and Windows; every gallery slide is rendered by LibreOffice and compared with the PNG.
 - Skill evals: three prompts (data chart for a conference, Nature-style multi-panel, method pipeline diagram with PPTX round trip).

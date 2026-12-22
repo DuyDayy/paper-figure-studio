@@ -479,7 +479,7 @@ class _Writer:
                 return None
             return (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))
         if it["type"] == "path":
-            pts = np.vstack([p for _, p in it["segs"]])
+            pts = np.vstack([p for _, p in it["segs"] + (it["lid"]["segs"] if it.get("lid") else [])])
             pad = it["stroke"]["w"] / 2 if it.get("stroke") else 0
             return (pts[:, 0].min() - pad, self.H - pts[:, 1].max() - pad,
                     pts[:, 0].max() + pad, self.H - pts[:, 1].min() + pad)
@@ -569,21 +569,70 @@ class _Writer:
                 return (f'<p:cxnSp>{self.nv(name, "p:nvCxnSpPr", "<p:cNvCxnSpPr/>")}<p:spPr>{xfrm}{geom}'
                         f"{self.ln_xml(it.get('stroke'))}</p:spPr></p:cxnSp>")
             return (f'<p:sp>{self.nv(name)}<p:spPr>{xfrm}{geom}{self.fill_xml(it.get("fill"))}'
-                    f"{self.ln_xml(it.get('stroke'))}</p:spPr></p:sp>")
+                    f"{self.ln_xml(it.get('stroke'))}</p:spPr>{it.get('txbody', '')}</p:sp>")
         paths = "".join(f'<a:path w="{max(E(pw), 1)}" h="{max(E(ph), 1)}"{fillattr}{strokeattr}>{cmds(c)}</a:path>'
                         for c in chunks)
+        gd = sites = ""
+        if it.get("outline"):
+            from .pptx_diagram import connection_sites_xml
+            gd, sites = connection_sites_xml(it["outline"])
+        if it.get("lid"):
+            paths += (f'<a:path w="{max(E(pw), 1)}" h="{max(E(ph), 1)}" fill="darkenLess"{strokeattr}>'
+                      f'{cmds(it["lid"]["segs"])}</a:path>')
         name = it.get("name") or ("markers" if it.get("markers") else ("line" if not it.get("fill") else "shape"))
         return (f'<p:sp>{self.nv(name)}<p:spPr><a:xfrm><a:off x="{E(px0)}" y="{E(py0)}"/>'
-                f'<a:ext cx="{max(E(pw), 1)}" cy="{max(E(ph), 1)}"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/>'
-                f'<a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>'
+                f'<a:ext cx="{max(E(pw), 1)}" cy="{max(E(ph), 1)}"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst>{gd}</a:gdLst>'
+                f'<a:ahLst/><a:cxnLst>{sites}</a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>'
                 f"{paths}</a:pathLst></a:custGeom>{self.fill_xml(it.get('fill'))}{self.ln_xml(it.get('stroke'))}"
-                f"</p:spPr></p:sp>")
+                f"</p:spPr>{it.get('txbody', '')}</p:sp>")
 
-    def text_xml(self, it):
-        cx, cy, bw, bh = self.text_box(it)
+    def node_xml(self, it):
+        """A diagram node: one shape that holds its own text and has connection sites."""
+        sh = it["shape"]
+        if sh is None:  # text-only node: an invisible box, so arrows have something to hold on to
+            x0, y0, x1, y1 = it["box"]
+            q = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+            sh = dict(type="path", stroke=None, fill=None,
+                      segs=[(Path.MOVETO if k == 0 else Path.LINETO, np.array([v], float)) for k, v in enumerate(q)])
+        body = ""
+        if it["texts"]:
+            x0, y0, x1, y1 = self.bbox(dict(sh, stroke=None, lid=it.get("lid")))
+            boxes = [self.text_box(t) for t in it["texts"]]
+            top, bottom = min(b[1] - b[3] / 2 for b in boxes), max(b[1] + b[3] / 2 for b in boxes)
+            t0 = it["texts"][0]
+            left = t0["ha"] == "l" and it["name"].startswith("group ")
+            if left:  # container title: anchored to the corner
+                ins = f'lIns="{self.emu(max(0, t0["x"] - x0))}" tIns="{self.emu(max(0, top - y0))}" rIns="0" bIns="0" anchor="t"'
+            else:  # centred, shifted by an inset when the label is off-centre (below a cylinder's lid)
+                shift = (top + bottom) / 2 - (y0 + y1) / 2
+                shift = 0 if abs(shift) < 0.4 else shift
+                ins = (f'lIns="0" tIns="{self.emu(max(0, 2 * shift))}" rIns="0" bIns="{self.emu(max(0, -2 * shift))}" '
+                       'anchor="ctr"')
+            algn = "l" if left else "ctr"
+            paras = "".join(f'<a:p><a:pPr algn="{algn}"/>{self.runs_xml(t)}</a:p>' for t in it["texts"])
+            body = (f'<p:txBody><a:bodyPr wrap="none" {ins} rtlCol="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+                    f"{paras}</p:txBody>")
+        return self.path_xml(dict(sh, name=it["name"], txbody=body, outline=it["outline"], lid=it.get("lid")))
+
+    def connector_xml(self, it):
+        from .pptx_diagram import connector_geometry
+        a = it["arrow"]
+        g = connector_geometry([(x, self.H - y) for x, y in a["pts"]])
         E = self.emu
-        rot = int(round((-it["angle"]) % 360 * 60000)) % 21600000
-        rot_attr = f' rot="{rot}"' if rot else ""
+        attr = (f' rot="{g["rot"] * 60000}"' if g["rot"] else "") + (' flipH="1"' if g["flipH"] else "") \
+            + (' flipV="1"' if g["flipV"] else "")
+        adj = f'<a:gd name="adj1" fmla="val {g["adj"]}"/>' if g["adj"] is not None else ""
+        end = '<a:{0} type="triangle" w="sm" len="sm"/>'
+        ln = self.ln_xml(it["stroke"]).replace("</a:ln>", (end.format("headEnd") if a["both"] else "")
+                                               + end.format("tailEnd") + "</a:ln>")
+        glue = "".join(f'<a:{tag} id="0" idx="0" data-node="{escape(a[k], {chr(34): "&quot;"})}" data-side="{a["sides"][i]}"/>'
+                       for i, (tag, k) in enumerate((("stCxn", "src"), ("endCxn", "dst"))))
+        nv = self.nv(it["name"], "p:nvCxnSpPr", f"<p:cNvCxnSpPr>{glue}</p:cNvCxnSpPr>")
+        return (f'<p:cxnSp>{nv}<p:spPr><a:xfrm{attr}><a:off x="{E(g["off"][0])}" y="{E(g["off"][1])}"/>'
+                f'<a:ext cx="{E(g["ext"][0])}" cy="{E(g["ext"][1])}"/></a:xfrm><a:prstGeom prst="{g["prst"]}">'
+                f"<a:avLst>{adj}</a:avLst></a:prstGeom>{ln}</p:spPr></p:cxnSp>")
+
+    def runs_xml(self, it):
         runs = []
         for t, bl in it["runs"]:
             if not t:
@@ -595,6 +644,13 @@ class _Writer:
                         f'<a:solidFill>{_color_xml(it["rgb"], it["a"] if it["a"] is not None else 1)}</a:solidFill>'
                         f'<a:latin typeface="{escape(it["font"])}"/><a:cs typeface="{escape(it["font"])}"/></a:rPr>'
                         f"<a:t>{escape(t)}</a:t></a:r>")
+        return "".join(runs)
+
+    def text_xml(self, it):
+        cx, cy, bw, bh = self.text_box(it)
+        E = self.emu
+        rot = int(round((-it["angle"]) % 360 * 60000)) % 21600000
+        rot_attr = f' rot="{rot}"' if rot else ""
         plain = "".join(t for t, _ in it["runs"])[:40]
         name = it.get("name") or ("Text: " + plain)
         if name in ("Text", "text"):
@@ -605,7 +661,7 @@ class _Writer:
                 f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
                 f'<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" rtlCol="0">'
                 f'<a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="{it["ha"]}"><a:lnSpc><a:spcPct val="100000"/>'
-                f'</a:lnSpc></a:pPr>{"".join(runs)}</a:p></p:txBody></p:sp>')
+                f'</a:lnSpc></a:pPr>{self.runs_xml(it)}</a:p></p:txBody></p:sp>')
 
     def split_repeated(self, it, limit=200):
         """Markers, ticks and grid lines: a group of native shapes, when they are simple and not too many."""
@@ -636,6 +692,10 @@ class _Writer:
         if isinstance(it, _Node):
             return self.group_xml(it, "".join(self.xml(c) for c in it.children))
         t = it["type"]
+        if it.get("kind") == "node":
+            return self.node_xml(it)
+        if it.get("kind") == "connector":
+            return self.connector_xml(it)
         if t == "path":
             parts = self.split_repeated(it)
             return self.group_xml(parts, "".join(self.path_xml(c) for c in parts.children)) if parts else self.path_xml(it)
@@ -694,6 +754,9 @@ def _as_preset(it, w, h):
                                  for p in pts) and all(
                 (abs(pts[k][0] - pts[k - 1][0]) < tol) != (abs(pts[k][1] - pts[k - 1][1]) < tol) for k in range(4)):
             return "rect", "", ""
+        mid = [((x0 + x1) / 2, y0), (x1, (y0 + y1) / 2), ((x0 + x1) / 2, y1), (x0, (y0 + y1) / 2)]
+        if len(pts) == 4 and all(min(np.abs(np.subtract(p, m)).max() for p in pts) < tol for m in mid):
+            return "diamond", "", ""
         return None
     curves = [(k, c) for k, c in enumerate(codes) if c in (Path.CURVE3, Path.CURVE4)]
     lines = [k for k, c in enumerate(codes) if c == Path.LINETO
@@ -816,7 +879,12 @@ def add_figure_slide(prs, fig, name="Figure", image_dpi=300, raster_limit=4000):
     writer = _Writer(vec.height, slide)
     if tree is None:
         return slide
-    if isinstance(tree, _Node):
+    diagram = getattr(fig, "_figstudio_diagram", None)
+    if diagram is not None and isinstance(tree, _Node):
+        from .pptx_diagram import restructure
+        tree = restructure(tree, diagram(vec.width, vec.height), _Node)
+        body = "".join(writer.xml(c) for c in tree.children)
+    elif isinstance(tree, _Node):
         tree.name = name
         body = writer.xml(tree)
     else:
@@ -838,7 +906,32 @@ def add_figure_slide(prs, fig, name="Figure", image_dpi=300, raster_limit=4000):
     # unique shape ids
     for k, c in enumerate(sptree.iter("{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr")):
         c.set("id", str(k + 2))
+    _glue_connectors(sptree)
     return slide
+
+
+def _glue_connectors(sptree):
+    """Point every connector end at the shape id and connection site of its node."""
+    from .pptx_diagram import site_index
+    pre = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+           "p": "http://schemas.openxmlformats.org/presentationml/2006/main"}
+    byname = {}
+    for el in sptree.iter("{%s}sp" % pre["p"], "{%s}grpSp" % pre["p"]):
+        byname.setdefault(el.find(".//p:cNvPr", pre).get("name"), el)
+    for end in list(sptree.iter("{%s}stCxn" % pre["a"], "{%s}endCxn" % pre["a"])):
+        node, side = end.attrib.pop("data-node", None), end.attrib.pop("data-side", None)
+        if node is None:
+            continue
+        el = byname.get(node)
+        if el is not None and el.tag.endswith("grpSp"):  # tensors and image nodes stay grouped
+            parts = el.findall("p:sp", pre)
+            el = next((q for q in parts if q.find(".//p:cNvPr", pre).get("name") == "layer0"), parts[0] if parts else None)
+        if el is None:
+            end.getparent().remove(end)
+            continue
+        geom = el.find("p:spPr/a:prstGeom", pre)
+        end.set("id", el.find(".//p:cNvPr", pre).get("id"))
+        end.set("idx", str(site_index(geom.get("prst") if geom is not None else "cust", side)))
 
 
 def figures_to_pptx(figs, path, names=None, image_dpi=300, raster_limit=4000):

@@ -131,7 +131,7 @@ tab = fs.Table(["Method", "Acc", "F1", "Latency (ms)"],
                [["BM25", 61.2, 58.0, 12], ["DPR", 68.4, 66.1, 35], ["Ours", 71.9, 70.2, 30]],
                better=[None, "max", "max", "min"], decimals=[0, 1, 1, 0], caption="Retrieval results.",
                label="tab:main", highlight_rows=[2])
-open(f"{out}/table_main.tex", "w").write(tab.to_latex())
+open(f"{out}/table_main.tex", "w", encoding="utf-8").write(tab.to_latex())
 tab.to_pptx(f"{out}/table_main.pptx")
 print("table_main             wrote .tex and .pptx")
 

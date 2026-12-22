@@ -1,5 +1,7 @@
 # Paper Figure Studio
 
+[![tests](https://github.com/DuyDayy/paper-figure-studio/actions/workflows/test.yml/badge.svg)](https://github.com/DuyDayy/paper-figure-studio/actions/workflows/test.yml)
+
 A [Claude Code](https://claude.com/claude-code) plugin that draws publication-quality figures
 for papers in any field, checks them, and gives you a PowerPoint copy you can edit by hand
 and sync back into the PDF.
@@ -55,8 +57,13 @@ figstudio sync   fig2.pptx   # bring pdf/png/svg up to date
 - Slide not edited: the original PDF, PNG and SVG stay byte for byte the same.
 - Slide edited: the files are redrawn from the slide and the old ones go to
   `.figstudio-history/`.
-- Running the plotting script again never overwrites a hand-edited slide. It writes
-  `fig2.new.*` next to it.
+- New data: run the plotting script again and your edits are replayed on the new figure.
+  Colours, text, moved labels and legends, deletions and added shapes are kept. Bars, points
+  and curves always follow the new data, and the report lists any edit it could not keep.
+- In diagrams, arrows are glued to the boxes: move a box and its arrows follow.
+
+Keep the small `.figstudio/` folder next to your figures (and commit it with them). It holds
+the slide as the script drew it, which is what tells your edits apart from new data.
 
 `figstudio` is available inside Claude Code while the plugin is enabled. Elsewhere, call
 `plugins/figure-studio/bin/figstudio` from a clone of this repository.
@@ -98,15 +105,23 @@ takes precedence where the two disagree.
   plugin writes and common hand-added ones, not shadows, 3-D or SmartArt.
 - Not every palette is safe for colour-blind readers at full length. `figstudio palettes`
   prints the scores, and QA warns about the colours a figure really uses.
-- Developed on macOS. The launcher is a bash script; on Windows it needs WSL or Git Bash,
-  which has not been tested.
+- The tests run on Linux, macOS and Windows. The launcher is a bash script, so Windows needs
+  Git Bash or WSL.
+- Edits are matched by shape name and position. If a script renames its series or changes
+  the panel layout, some edits cannot be placed; they are listed, and the previous files
+  are in `.figstudio-history/`.
+- Curved diagram arrows are freeform shapes and do not follow a box that is moved.
 
 ## Development
 
 ```bash
 plugins/figure-studio/bin/figstudio run plugins/figure-studio/tests/run_tests.py
 plugins/figure-studio/bin/figstudio run plugins/figure-studio/examples/gallery.py out/
+# needs LibreOffice and poppler: does every slide look like the figure matplotlib drew?
+plugins/figure-studio/bin/figstudio run plugins/figure-studio/tests/compare_libreoffice.py out/
 ```
+
+Changes are listed in the [changelog](CHANGELOG.md).
 
 Skill test cases are in `plugins/figure-studio/skills/figure-studio/evals/` and can be run with
 `claude plugin eval` (their input data are synthetic). The design is described in

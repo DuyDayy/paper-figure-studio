@@ -4,7 +4,7 @@
 
 | Data | Palette | figstudio |
 |---|---|---|
-| Unordered groups (methods, classes) | categorical, ≤ 8 colours | `okabe-ito`, `tol-bright`, `tol-vibrant`, `tol-muted`, `brewer-dark2`, `tableau10`, `journal` |
+| Unordered groups (methods, classes) | categorical, ≤ 8 colours | `okabe-ito`, `tol-bright`, `tol-vibrant`, `tol-muted`; first six colours of `journal-safe`, `tableau-safe`, `dark2-safe` |
 | One focus series against others | highlight: one saturated colour + greys | `highlight="Ours"` in recipes, `palettes.highlight()` |
 | Magnitude (0 → max) | sequential, perceptually uniform | `viridis`, `cividis`, `magma`, `Blues` |
 | Signed deviation around a meaningful centre | diverging | `RdBu_r`, `PuOr`, `BrBG` with `center=0` |
@@ -23,6 +23,10 @@ and measures the smallest CIEDE2000 difference between the data colours:
 - ΔE ≥ 10: easy to tell apart; 5–10: weak; < 5: confusable.
 - `figstudio palettes` lists every palette's scores; `figstudio palettes --check
   "#1f77b4" "#ff7f0e" ...` tests your own colours.
+- The first six colours of every preset's palette score at least 8 under all three
+  simulations (a test checks this). With more than six series, group or facet them, or use
+  `palettes.hue_families`. The original `journal`, `tableau10` and `brewer-dark2` look
+  similar but contain confusable pairs; use them only if a venue or co-author insists.
 - Red vs. green is the classic failure; blue vs. orange/vermilion is the safe contrast.
 - Always add a second channel when the distinction matters: markers, line styles,
   hatching, or direct labels.
