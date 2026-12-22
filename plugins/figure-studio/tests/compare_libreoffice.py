@@ -20,7 +20,7 @@ from PIL import Image
 
 from figstudio.core import _sync
 
-LIMIT = 12      # largest change of a block's mean colour (0-255); real renders stay below 10
+LIMIT = 12      # largest change of a block's mean colour (0-255); matching renders reach about 10
 BLOCKS = 40     # blocks along the longer side
 WIDTH = 1000
 
